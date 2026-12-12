@@ -642,7 +642,17 @@ document.addEventListener("animationiteration", e => { const c = e.target.closes
    então o resto do app funciona igual. Os arquivos continuam
    trancados com a mesma senha (AES-GCM).
    ============================================================ */
-const MOBILE = typeof window.showDirectoryPicker !== "function" || /[?&]modo=celular\b/.test(location.search);
+// celular/tablet: sem acesso a pastas, OU aparelho de toque (o Chrome de alguns tablets Android também abre pastas
+// e até se apresenta como computador). ?modo=pc e ?modo=celular forçam um dos modos.
+const MOBILE = (() => {
+  const q = location.search;
+  if (/[?&]modo=pc\b/.test(q)) return false;
+  if (/[?&]modo=celular\b/.test(q)) return true;
+  if (typeof window.showDirectoryPicker !== "function") return true;
+  if (navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) return true;
+  try { if (matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches) return true; } catch {}
+  return false;
+})();
 
 const vfs = {
   _db: null,
