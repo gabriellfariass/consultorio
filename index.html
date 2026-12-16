@@ -3158,7 +3158,7 @@ function lerNutrio(paginas){
   const limpaQ=q=>q.replace(/\bgramas?\b/gi,'g').replace(/\bmililitros?\b/gi,'ml').replace(/\s+/g,' ').replace(/\( /g,'(').replace(/ \)/g,')').trim();
   const sub=t=>{const i=t.lastIndexOf(' - ');return i>0?t.slice(0,i).trim()+' '+limpaQ(t.slice(i+3)):t.trim()};
   const refs=[];let ref=null,op=null,modo=null,subAlvo=null,subBuf=[],obs=[];
-  const fechaSub=()=>{if(!subAlvo)return;const txt=subBuf.join(' ¦ ');const lista=txt.split(/\s*¦\s*ou\s*¦\s*|\s*¦\s*/).map(s=>s.trim()).filter(s=>s&&s.toLowerCase()!=='ou').map(sub);
+  const fechaSub=()=>{if(!subAlvo)return;const txt=subBuf.join(' ¦ ');const lista=txt.split(/\s*¦\s*ou\s*¦\s*|\s*¦\s*|\s+ou\s+/).map(s=>s.trim()).filter(s=>s&&s.toLowerCase()!=='ou').map(sub);
     const it=op&&op.itens.find(i=>i.n.toLowerCase()===subAlvo.toLowerCase())||op&&op.itens.find(i=>i.n.toLowerCase().startsWith(subAlvo.toLowerCase().slice(0,12)));
     if(it)it.s.push(...lista);else avisos.push('Trocas sem alimento: '+subAlvo);subAlvo=null;subBuf=[]};
   const fechaObs=()=>{if(!op||!obs.length){obs=[];return}
