@@ -1126,6 +1126,7 @@ const ICON = {
   baixar: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   enviar: '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  rosto: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 10v1M15 10v1M12 10v3h-1M9.5 15.5c1.5 1 3.5 1 5 0"/>',
   nuvem: '<path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/><path d="M9.5 13.5l2 2 3.5-4"/>',
   
 };
@@ -1232,8 +1233,12 @@ function showRecoveryCode(code, next) {
   $("#ok").onclick = next;
 }
 
-function loginScreen() {
-  gate(`<h1>Entrar</h1><p class="sub">Digite sua senha para abrir os pacientes.</p>
+async function loginScreen() {
+  // aberto há menos de 1 hora: entra direto
+  const k = await Sessao.pegar();
+  if (k) { Store.master = k; return enterApp(); }
+  const bio = Bio.disponivel() && (await Bio.dados());
+  gate(`<h1>Entrar</h1>${bio ? `<button class="btn block bio-btn" id="bio">${icon("rosto")} Entrar com rosto ou digital</button><div class="err" id="berr"></div><p class="sub" style="margin:14px 0 6px">ou digite a senha:</p>` : `<p class="sub">Digite sua senha para abrir os pacientes.</p>`}
     <div class="field"><span class="label">Senha</span><input type="password" id="pw" autocomplete="current-password"></div>
     <div class="err" id="err"></div>
     <button class="btn block" id="ok">Entrar</button>
@@ -1248,6 +1253,15 @@ function loginScreen() {
   };
   $("#pw").focus(); addEventListener("focus", () => $("#pw")?.focus(), { once: true }); $("#pw").onkeydown = e => { if (e.key === "Enter") go(); }; $("#ok").onclick = go;
   $("#forgot").onclick = recoverScreen;
+  if (bio) {
+    const b = $("#bio");
+    b.onclick = async () => {
+      b.disabled = true; $("#berr").textContent = "";
+      try { await Bio.entrar(); enterApp(); }
+      catch (e) { console.warn(e); $("#berr").textContent = Bio.msg(e); b.disabled = false; }
+    };
+    b.focus();
+  }
 }
 
 function recoverScreen() {
@@ -1270,10 +1284,10 @@ function recoverScreen() {
 }
 
 /* ---------- bloqueio automático por inatividade ---------- */
-const LOCK_MIN = 15; let idleTimer;
-function armIdle() { clearTimeout(idleTimer); idleTimer = setTimeout(lockNow, LOCK_MIN * 60000); }
+const LOCK_MIN = 60; let idleTimer;
+function armIdle() { Sessao.renovar(); clearTimeout(idleTimer); idleTimer = setTimeout(lockNow, LOCK_MIN * 60000); }
 ["mousemove", "keydown", "click", "scroll", "touchstart"].forEach(ev => addEventListener(ev, () => Store.master && armIdle(), { passive: true }));
-function lockNow() { Nuvem.parar(); Store.lock(); State.patients = []; clearTimeout(idleTimer); loginScreen(); }
+function lockNow() { const l = Sessao.limpar(); Nuvem.parar(); Store.lock(); State.patients = []; clearTimeout(idleTimer); l.then(loginScreen); }
 
 /* ---------- estrutura do app ---------- */
 const State = { patients: [], view: "painel", param: null };
@@ -1284,7 +1298,8 @@ async function enterApp(senha) {
   State.tarefas = await Store.loadTasks();
   await Store.loadMeta();
   if (MOBILE) try { await navigator.storage?.persist?.(); } catch {}
-  armIdle(); go("home");
+  Sessao.salvar(); armIdle(); go("home");
+  if (senha) oferecerBio();
   if (MOBILE) processarCompartilhado();
   Nuvem.ligar(senha);
 }
@@ -1418,7 +1433,7 @@ const VIEWS = {
       : `<div class="card"><h3>Senha</h3><p class="muted">Troque a senha de acesso. Seus dados continuam iguais.</p><button class="btn" id="cp">Trocar senha</button></div>
       <div class="card"><h3>Código de recuperação</h3><p class="muted">Perdeu o papel com o código? Gere um novo (o antigo deixa de valer).</p><button class="btn ghost" id="rc">Gerar novo código</button></div>
       <div class="card"><h3>Pasta dos pacientes</h3><p class="muted">Pasta em uso: <b>${esc(Store.dir?.name)}</b>. Cada paciente fica numa subpasta com código (P001, P002…), com o arquivo trancado.</p></div>`}
-      <div class="card"><h3>Bloqueio automático</h3><p class="muted">O app se bloqueia sozinho depois de ${LOCK_MIN} minutos sem uso.</p></div></div>
+      <div class="card"><h3>Bloqueio automático</h3><p class="muted">O app se bloqueia sozinho depois de 1 hora sem uso. Fechar e abrir o app dentro desse tempo não pede a senha de novo. O botão <b>Bloquear</b> tranca na hora.</p></div><div id="bioSlot" style="display:contents"></div></div>
       <div class="card" style="margin-top:16px"><h3>Agenda e avisos</h3><div class="row">
         <div class="field"><span class="label">Agenda começa às</span><input class="num" id="cfI" value="${State.config.horaIni}"></div>
         <div class="field"><span class="label">Agenda termina às</span><input class="num" id="cfF" value="${State.config.horaFim}"></div>
@@ -1437,6 +1452,7 @@ const VIEWS = {
       el.querySelectorAll("[data-msgk]").forEach(t => { if (t.value.trim() !== MSG_PADRAO[t.dataset.msgk]) c.msgs[t.dataset.msgk] = t.value.trim(); });
       await Store.saveConfig(c); toast("Configurações salvas.");
     };
+    cartaoBio().then(h => { const s = $("#bioSlot", el); if (h && s) { s.innerHTML = h; ligarCartaoBio(el); } });
     $("#cfR", el).onclick = () => el.querySelectorAll("[data-msgk]").forEach(t => (t.value = MSG_PADRAO[t.dataset.msgk]));
     if (!MOBILE) $("#cp", el).onclick = () => modal(`<h2>Trocar senha</h2>
       <div class="field"><span class="label">Senha atual</span><input type="password" id="o"></div>
@@ -3376,6 +3392,107 @@ function canonSem(v) {
     return x;
   };
   return JSON.stringify(f(v));
+}
+
+/* ============================================================
+   ACESSO RÁPIDO
+   - Sessão de 1 hora: depois de digitar a senha, o app fica
+     aberto (mesmo fechando e abrindo) até 1 h sem uso. A chave
+     fica guardada no navegador como chave NÃO exportável.
+     "Bloquear" apaga na hora.
+   - Biometria (rosto/digital do aparelho) via passkey WebAuthn
+     com PRF: o próprio aparelho gera um segredo que só sai com a
+     biometria; ele tranca uma cópia da chave do cofre. Nada vai
+     para a nuvem.
+   ============================================================ */
+const SESSAO_MIN = 60;
+const Sessao = {
+  _ult: 0,
+  async salvar() { if (!Store.master) return; this._ult = Date.now(); try { await idb.set("sessao", { k: Store.master, ate: Date.now() + SESSAO_MIN * 60000 }); } catch {} },
+  async pegar() {
+    if (localStorage.getItem("gf-sem-sessao")) return null; // testes automáticos
+    try { const s = await idb.get("sessao"); if (s && s.k && s.ate > Date.now()) return s.k; if (s) await idb.set("sessao", null); } catch {}
+    return null;
+  },
+  limpar() { this._ult = 0; return idb.set("sessao", null).catch(() => {}); },
+  renovar() { if (Store.master && Date.now() - this._ult > 60000) this.salvar(); },
+};
+
+const Bio = {
+  disponivel: () => (location.protocol === "https:" || location.hostname === "localhost") && !!window.PublicKeyCredential && !!navigator.credentials,
+  async dados() { try { return await idb.get("bio"); } catch { return null; } },
+  async chave(first) {
+    const base = await crypto.subtle.importKey("raw", first, "HKDF", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: enc.encode("gf-bio"), info: enc.encode("chave-do-cofre") }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  },
+  async prf(id, salt) {
+    const a = await navigator.credentials.get({ publicKey: { challenge: rnd(32), allowCredentials: [{ type: "public-key", id }], userVerification: "required", timeout: 60000, extensions: { prf: { eval: { first: salt } } } } });
+    const f = a?.getClientExtensionResults?.()?.prf?.results?.first;
+    if (!f) throw Object.assign(new Error("Este aparelho não oferece a biometria segura que o app precisa."), { code: "sem-prf" });
+    return f;
+  },
+  // precisa da senha uma vez para pegar a chave do cofre
+  async ativar(senha) {
+    let raw; try { raw = await unwrapMaster(Store.vault.senha, senha); } catch { throw Object.assign(new Error("Senha incorreta."), { code: "senha" }); }
+    const salt = rnd(32);
+    const cred = await navigator.credentials.create({ publicKey: {
+      challenge: rnd(32), rp: { name: "Consultório GF" },
+      user: { id: rnd(16), name: "Consultório", displayName: "Consultório (Gabriel Farias)" },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "required" },
+      timeout: 60000, extensions: { prf: { eval: { first: salt } } } } });
+    const r = cred.getClientExtensionResults?.()?.prf;
+    if (r && r.enabled === false) throw Object.assign(new Error("Este aparelho não oferece a biometria segura que o app precisa."), { code: "sem-prf" });
+    const first = r?.results?.first || await this.prf(cred.rawId, salt);
+    const box = await aesEnc(await this.chave(first), raw);
+    await idb.set("bio", { id: b64.to(cred.rawId), salt: b64.to(salt), box, em: new Date().toISOString() });
+  },
+  async entrar() {
+    const d = await this.dados(); if (!d) throw new Error("Biometria não ativada.");
+    const f = await this.prf(b64.from(d.id), b64.from(d.salt));
+    const raw = await aesDec(await this.chave(f), d.box);
+    Store.master = await importMaster(raw);
+  },
+  desligar() { return idb.set("bio", null).catch(() => {}); },
+  msg(e) {
+    if (e?.code === "sem-prf" || e?.code === "senha") return e.message;
+    if (e?.name === "NotAllowedError") return "Cancelado ou não reconhecido. Tente de novo ou use a senha.";
+    if (e?.name === "InvalidStateError") return "Já existe uma biometria registrada para o app neste aparelho.";
+    return "Não consegui usar a biometria (" + (e?.name || e?.message || "erro") + ").";
+  },
+};
+
+/* cartão em Configurações */
+async function cartaoBio() {
+  if (!Bio.disponivel()) return "";
+  const d = await Bio.dados();
+  return `<div class="card" id="bioCard"><h3>Rosto ou digital</h3>
+    <p class="muted">${d ? `Ligado neste aparelho desde ${fmtDate(d.em.slice(0, 10))}. Na tela de entrada, toque em <b>Entrar com rosto ou digital</b>.` : "Entre sem digitar a senha, usando o desbloqueio do próprio aparelho (rosto, digital ou PIN da tela). Vale só para este aparelho."}</p>
+    ${d ? `<button class="btn ghost" id="bioOff">Desligar</button>` : `<button class="btn" id="bioOn">Ligar rosto/digital</button>`}</div>`;
+}
+function ligarCartaoBio(el) {
+  const on = $("#bioOn", el), off = $("#bioOff", el);
+  if (on) on.onclick = () => pedirAtivarBio(() => renderShell());
+  if (off) off.onclick = async () => { await Bio.desligar(); toast("Rosto/digital desligado neste aparelho."); renderShell(); };
+}
+function pedirAtivarBio(depois) {
+  modal(`<h2>Ligar rosto ou digital</h2><p class="muted">Digite a sua senha uma última vez. Depois o aparelho vai pedir o rosto ou a digital.</p>
+    <div class="field"><span class="label">Senha</span><input type="password" id="bpw" autocomplete="current-password"></div>
+    <div class="err" id="berr"></div><div class="actions"><button class="btn ghost" id="bx">Agora não</button><button class="btn" id="bs">Ligar</button></div>`, (m, close) => {
+    $("#bx", m).onclick = () => { localStorage.setItem("gf-bio-oferta", "nao"); close(); };
+    const ir = async () => {
+      $("#bs", m).disabled = true; $("#berr", m).textContent = "";
+      try { await Bio.ativar($("#bpw", m).value); close(); toast("Pronto: da próxima vez, entre com o rosto ou a digital."); depois && depois(); }
+      catch (e) { console.warn(e); $("#berr", m).textContent = Bio.msg(e); $("#bs", m).disabled = false; }
+    };
+    $("#bs", m).onclick = ir; $("#bpw", m).onkeydown = e => { if (e.key === "Enter") ir(); }; $("#bpw", m).focus();
+  });
+}
+// tablet/celular: oferece uma vez depois de entrar com senha
+async function oferecerBio() {
+  if (!MOBILE || !Bio.disponivel() || localStorage.getItem("gf-bio-oferta") === "nao" || (await Bio.dados())) return;
+  try { if (!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())) return; } catch { return; }
+  setTimeout(() => { if (!document.querySelector(".modal-bg")) pedirAtivarBio(); }, 1200);
 }
 
 /* ============================================================
