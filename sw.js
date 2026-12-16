@@ -1,6 +1,6 @@
 // Guarda o app no aparelho para abrir mesmo sem internet. Sempre tenta a versão nova primeiro.
 // Também recebe o arquivo .gfsync pelo "Compartilhar" do Android.
-const CACHE = "gf-consultorio-v14";
+const CACHE = "gf-consultorio-v15";
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"]))); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "gf-recebido").map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
