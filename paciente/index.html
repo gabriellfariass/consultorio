@@ -489,6 +489,7 @@ function guiaR(){const G=DADOS.guia||{};const sec=[];
   if(G.fora?.length)sec.push(['comer fora de casa',`<ul class="lista">${G.fora.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`]);
   if(G.livre?.length)sec.push(['refeição livre',`<ul class="lista">${G.livre.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`]);
   if(G.alcool?.length)sec.push(['álcool',`<p class="small" style="margin-top:10px">${esc(G.alcool_intro||'')}</p><ul class="lista">${G.alcool.map(a=>`<li><b style="color:var(--tx)">${esc(a[0])}:</b> ${esc(a[1])}</li>`).join('')}</ul>${G.dose?`<div class="nota">${esc(G.dose)}</div>`:''}`]);
+  if(G.cortes?.length)sec.push(['cortes de carne',G.cortes.map(m=>`<div class="lin" style="display:block"><b>${esc(m[0])}</b><div class="small" style="margin-top:3px">${esc(m[1])}</div></div>`).join('')+(G.cortes_obs?`<div class="nota">${esc(G.cortes_obs)}</div>`:'')]);
   if(G.marcas?.length)sec.push(['marcas indicadas',G.marcas.map(m=>`<div class="lin" style="display:block"><b>${esc(m[0])}</b><div class="small" style="margin-top:3px">${esc(m[1])}</div></div>`).join('')]);
   (G.extras||[]).forEach(e=>sec.push([e.t,`<p class="small" style="margin-top:10px;white-space:pre-line">${esc(e.x)}</p>`]));
   $('#guiaBox').innerHTML=sec.map(s=>`<details class="card"><summary><span class="h" style="font-size:18px">${esc(s[0])}</span></summary>${s[1]}</details>`).join('')||'<div class="card">Nenhuma recomendação publicada ainda.</div>'}
