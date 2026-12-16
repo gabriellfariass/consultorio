@@ -510,6 +510,19 @@ table.t tr.tot td{font-weight:800;border-top:1px solid var(--line2)}
 @media (hover:none){.mc-ck{width:40px;height:40px}.mc-subs button{padding:8px 14px;font-size:13px}.mc-ta{font-size:16px}}
 @media (max-width:1440px){.view-paciente .tabs{flex-basis:100%;width:max-content;flex-grow:0}.view-paciente .toolbar>div[style]{display:none}}
 @media (max-width:700px){.mc-top{gap:10px;padding:12px 14px}.mc-tt{flex:1 1 calc(100% - 70px)}.mc-top .seg{flex-basis:100%}.mc-top .seg button{flex:1}.mc-date{max-width:none;flex:1;min-width:0}.mc-top .btn{flex:1}.mc-it{padding:12px;gap:10px}}
+
+/* ---------- modelo de dieta (visualizador) ---------- */
+.mod-f{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card2);margin:4px 0 6px}
+.mod-f svg{width:20px;height:20px;flex:none;color:var(--olive)}.mod-f b{display:block;font-size:13.5px;word-break:break-all}.mod-f small{font-size:12px}
+body.mod-aberto{overflow:hidden}
+.mod-ov{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;animation:enter3d .35s cubic-bezier(.2,.8,.2,1) both}
+.mod-bar{display:flex;align-items:center;gap:10px;padding:12px max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));padding-top:max(12px,env(safe-area-inset-top));border-bottom:1px solid var(--line);background:var(--card)}
+.mod-bar b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.mod-bar .muted{font-size:12.5px;white-space:nowrap}
+.mod-bar .btn.sm{min-width:38px;justify-content:center}
+.mod-pages{flex:1;overflow:auto;padding:20px 16px 40px;-webkit-overflow-scrolling:touch}
+.mod-pg{width:calc(min(900px,100%) * var(--z,1));aspect-ratio:var(--ar,1 / 1.414);margin:0 auto 16px;background:var(--card2);border-radius:6px;overflow:hidden;box-shadow:0 10px 30px -12px rgba(0,0,0,.55)}
+.mod-pg canvas{display:block;width:100%;height:100%}
+@media (max-width:700px){.mod-bar #mdMenos,.mod-bar #mdMais{display:none}.mod-pages{padding:10px 8px 30px}.mod-pg{margin-bottom:10px}}
 /* ---------- celular ---------- */
 @media (max-width:700px){
   html,body{font-size:14px}
@@ -794,7 +807,7 @@ const KDF_ITER = 600000;            // PBKDF2-SHA256 (recomendação OWASP 2023+
 const enc = new TextEncoder(), dec = new TextDecoder();
 
 const b64 = {
-  to: buf => btoa(String.fromCharCode(...new Uint8Array(buf))),
+  to: buf => { const a = new Uint8Array(buf); let s = ""; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); },
   from: s => Uint8Array.from(atob(s), c => c.charCodeAt(0)),
 };
 const rnd = n => crypto.getRandomValues(new Uint8Array(n));
@@ -1433,7 +1446,7 @@ const VIEWS = {
       : `<div class="card"><h3>Senha</h3><p class="muted">Troque a senha de acesso. Seus dados continuam iguais.</p><button class="btn" id="cp">Trocar senha</button></div>
       <div class="card"><h3>Código de recuperação</h3><p class="muted">Perdeu o papel com o código? Gere um novo (o antigo deixa de valer).</p><button class="btn ghost" id="rc">Gerar novo código</button></div>
       <div class="card"><h3>Pasta dos pacientes</h3><p class="muted">Pasta em uso: <b>${esc(Store.dir?.name)}</b>. Cada paciente fica numa subpasta com código (P001, P002…), com o arquivo trancado.</p></div>`}
-      <div class="card"><h3>Bloqueio automático</h3><p class="muted">O app se bloqueia sozinho depois de 1 hora sem uso. Fechar e abrir o app dentro desse tempo não pede a senha de novo. O botão <b>Bloquear</b> tranca na hora.</p></div><div id="bioSlot" style="display:contents"></div></div>
+      <div class="card"><h3>Bloqueio automático</h3><p class="muted">O app se bloqueia sozinho depois de 1 hora sem uso. Fechar e abrir o app dentro desse tempo não pede a senha de novo. O botão <b>Bloquear</b> tranca na hora.</p></div><div id="bioSlot" style="display:contents"></div>${cartaoModelo()}</div>
       <div class="card" style="margin-top:16px"><h3>Agenda e avisos</h3><div class="row">
         <div class="field"><span class="label">Agenda começa às</span><input class="num" id="cfI" value="${State.config.horaIni}"></div>
         <div class="field"><span class="label">Agenda termina às</span><input class="num" id="cfF" value="${State.config.horaFim}"></div>
@@ -1452,6 +1465,7 @@ const VIEWS = {
       el.querySelectorAll("[data-msgk]").forEach(t => { if (t.value.trim() !== MSG_PADRAO[t.dataset.msgk]) c.msgs[t.dataset.msgk] = t.value.trim(); });
       await Store.saveConfig(c); toast("Configurações salvas.");
     };
+    ligarCartaoModelo(el);
     cartaoBio().then(h => { const s = $("#bioSlot", el); if (h && s) { s.innerHTML = h; ligarCartaoBio(el); } });
     $("#cfR", el).onclick = () => el.querySelectorAll("[data-msgk]").forEach(t => (t.value = MSG_PADRAO[t.dataset.msgk]));
     if (!MOBILE) $("#cp", el).onclick = () => modal(`<h2>Trocar senha</h2>
@@ -2849,6 +2863,110 @@ function abaNotas(T, p) {
 }
 
 /* ============================================================
+   MODELO DE DIETA (PDF) para apresentar na 1ª consulta.
+   Fica em State.config.modeloDieta = { nome, tam, em, b64 } (trancado com a senha e sincronizado com o config).
+   Mostrado com o pdf.js (site/pdfjs/), que é carregado só quando abre o modelo.
+   ============================================================ */
+const MODELO_MAX = 6 * 1024 * 1024;
+const modeloDieta = () => State.config?.modeloDieta || null;
+let _pdfjs = null;
+async function carregarPdfjs() {
+  if (_pdfjs) return _pdfjs;
+  const base = new URL("pdfjs/", location.href).href;
+  _pdfjs = await import(base + "pdf.min.mjs");
+  _pdfjs.GlobalWorkerOptions.workerSrc = base + "pdf.worker.min.mjs";
+  return _pdfjs;
+}
+const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.round(n / 1024) + " KB";
+
+/* escolhe um PDF no aparelho e guarda como modelo */
+function escolherModelo(depois) {
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/pdf,.pdf";
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    if (f.size > MODELO_MAX) return toast(`Esse PDF tem ${kb(f.size)}. O limite é ${kb(MODELO_MAX)}.`);
+    const buf = await f.arrayBuffer();
+    if (new TextDecoder().decode(new Uint8Array(buf, 0, Math.min(5, buf.byteLength))) !== "%PDF-") return toast("Esse arquivo não é um PDF.");
+    State.config.modeloDieta = { nome: f.name, tam: f.size, em: new Date().toISOString(), b64: b64.to(buf) };
+    await Store.saveConfig(State.config); toast("Modelo de dieta salvo.");
+    depois && depois();
+  };
+  inp.click();
+}
+async function removerModelo(depois) {
+  if (!modeloDieta() || !confirm("Tirar o modelo de dieta do app? O seu arquivo original não é apagado.")) return;
+  delete State.config.modeloDieta; await Store.saveConfig(State.config); toast("Modelo removido."); depois && depois();
+}
+
+/* cartão da tela de Configurações */
+function cartaoModelo() {
+  const m = modeloDieta();
+  return `<div class="card" id="cModelo"><h3>Modelo de dieta</h3>
+    <p class="muted">PDF que aparece no Modo consulta, no tópico <b>Apresentar o PDF</b> da 1ª consulta. Fica trancado com a sua senha e vai junto para o tablet.</p>
+    ${m ? `<div class="mod-f">${icon("lista")}<div><b>${esc(m.nome)}</b><small class="muted">${kb(m.tam)} · desde ${fmtDate(m.em.slice(0, 10))}</small></div></div>` : ""}
+    <div class="actions" style="justify-content:flex-start">${m ? `<button class="btn" id="mdV">Ver</button><button class="btn ghost" id="mdT">Trocar</button><button class="btn ghost danger" id="mdR">Remover</button>` : `<button class="btn accent" id="mdT">${icon("mais")} Escolher PDF</button>`}</div></div>`;
+}
+function ligarCartaoModelo(el) {
+  const re = () => { const c = $("#cModelo", el); if (c) { c.outerHTML = cartaoModelo(); ligarCartaoModelo(el); } };
+  const v = $("#mdV", el); if (v) v.onclick = () => verModelo();
+  $("#mdT", el).onclick = () => escolherModelo(re);
+  const r = $("#mdR", el); if (r) r.onclick = () => removerModelo(re);
+}
+
+/* visualizador em tela cheia: páginas uma embaixo da outra, nítidas em qualquer tela */
+async function verModelo() {
+  const m = modeloDieta(); if (!m) return;
+  const ov = document.createElement("div"); ov.className = "mod-ov";
+  ov.innerHTML = `<div class="mod-bar"><b>${esc(m.nome.replace(/\.pdf$/i, "").replace(/[_-]+/g, " "))}</b><span class="muted" id="mdPg">abrindo…</span><span style="flex:1"></span>
+    <button class="btn ghost sm" id="mdMenos" title="Diminuir">−</button><button class="btn ghost sm" id="mdMais" title="Aumentar">+</button>
+    ${document.fullscreenEnabled ? `<button class="btn ghost sm" id="mdFs">Tela cheia</button>` : ""}<button class="btn sm" id="mdX">Fechar</button></div>
+    <div class="mod-pages" id="mdPages"></div>`;
+  document.body.append(ov); document.body.classList.add("mod-aberto");
+  let doc = null, obs = null, zoom = 1;
+  const fechar = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); obs && obs.disconnect(); ov.remove(); document.body.classList.remove("mod-aberto"); document.removeEventListener("keydown", tecla); doc && doc.destroy(); };
+  const tecla = e => { if (e.key === "Escape" && !document.fullscreenElement) fechar(); };
+  document.addEventListener("keydown", tecla);
+  $("#mdX", ov).onclick = fechar;
+  if ($("#mdFs", ov)) $("#mdFs", ov).onclick = () => document.fullscreenElement ? document.exitFullscreen() : ov.requestFullscreen().catch(() => {});
+  const box = $("#mdPages", ov);
+  try {
+    const pdfjs = await carregarPdfjs();
+    doc = await pdfjs.getDocument({ data: Uint8Array.from(atob(m.b64), c => c.charCodeAt(0)), isEvalSupported: false }).promise;
+  } catch (e) {
+    console.warn("modelo:", e);
+    box.innerHTML = `<div class="empty">Não consegui abrir o PDF aqui${location.protocol === "file:" ? " (abra o app pelo link para ver o modelo)" : ""}.</div>`; $("#mdPg", ov).textContent = ""; return;
+  }
+  const n = doc.numPages; $("#mdPg", ov).textContent = `${n} página${n > 1 ? "s" : ""}`;
+  const desenhar = async (wrap, force) => {
+    if (wrap.dataset.ok === String(zoom) && !force) return;
+    wrap.dataset.ok = String(zoom);
+    const pg = await doc.getPage(+wrap.dataset.n), v1 = pg.getViewport({ scale: 1 });
+    const larg = wrap.clientWidth, esc_ = larg / v1.width, dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const vp = pg.getViewport({ scale: esc_ * dpr }), cv = document.createElement("canvas");
+    cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+    await pg.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
+    wrap.replaceChildren(cv);
+  };
+  const montar = () => {
+    box.style.setProperty("--z", zoom);
+    if (!box.children.length) for (let i = 1; i <= n; i++) { const w = document.createElement("div"); w.className = "mod-pg"; w.dataset.n = i; box.append(w); }
+    doc.getPage(1).then(pg => { const v = pg.getViewport({ scale: 1 }); box.style.setProperty("--ar", `${v.width} / ${v.height}`); });
+    obs && obs.disconnect();
+    obs = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && desenhar(e.target)), { root: box, rootMargin: "800px 0px" });
+    box.querySelectorAll(".mod-pg").forEach(w => obs.observe(w));
+  };
+  const mudarZoom = d => { zoom = Math.min(Math.max(+(zoom + d).toFixed(2), 0.6), 2.2); montar(); };
+  $("#mdMenos", ov).onclick = () => mudarZoom(-0.2); $("#mdMais", ov).onclick = () => mudarZoom(0.2);
+  montar();
+  // contador de página enquanto rola
+  box.addEventListener("scroll", () => {
+    const meio = box.scrollTop + box.clientHeight / 2; let atual = 1;
+    box.querySelectorAll(".mod-pg").forEach(w => { if (w.offsetTop <= meio) atual = +w.dataset.n; });
+    $("#mdPg", ov).textContent = `Página ${atual} de ${n}`;
+  }, { passive: true });
+}
+
+/* ============================================================
    MODO CONSULTA: roteiro de tópicos (1ª consulta / retorno) com check e anotação por tópico.
    Fica guardado como uma anotação do paciente (p.anotacoes), com o campo extra
    roteiro = { tipo: "primeira"|"retorno", itens: { chave: { ok, txt } }, concluida }
@@ -2862,7 +2980,7 @@ const ROTEIROS = {
     { k: "p_metas", t: "Metas e objetivos", d: "Perguntar o que ele acha que é “seguir dieta”: desfazer a ideia de restrição exagerada e de não poder mais ter vida social.",
       subs: ["Metas e objetivos", "O que é “seguir dieta” para ele", "Vida social"] },
     { k: "p_aval", t: "Avaliação física", acao: "avaliacao" },
-    { k: "p_pdf", t: "Apresentar o PDF", acao: "pdf" },
+    { k: "p_pdf", t: "Apresentar o PDF", d: "Modelo de dieta: mostrar como o plano dele vai chegar.", acao: "pdf" },
     { k: "p_duvidas", t: "Tirar dúvidas" },
     { k: "p_reforco", t: "Reforçar a meta até o retorno", d: "prazo" },
   ] },
@@ -2925,7 +3043,7 @@ function abaConsulta(T, p) {
   const itemHTML = (i, n) => {
     const x = r.itens[i.k] || {}, ok = !!x.ok;
     const acao = i.acao === "avaliacao" ? (temAvalNoDia() ? `<span class="chip ok">${icon("check")} lançada hoje</span><button class="btn ghost sm" data-acao="avaliacao">Nova</button>` : `<button class="btn ghost sm" data-acao="avaliacao">${icon("mais")} Fazer avaliação</button>`)
-      : i.acao === "pdf" ? ((p.avaliacoes || []).length ? `<button class="btn ghost sm" data-acao="pdf">Abrir PDF</button>` : `<span class="muted" style="font-size:12px">precisa de uma avaliação</span>`) : "";
+      : i.acao === "pdf" ? (modeloDieta() ? `<button class="btn ghost sm" data-acao="pdf">Abrir modelo de dieta</button>` : `<button class="btn ghost sm" data-acao="pdf-escolher">${icon("mais")} Escolher modelo (PDF)</button>`) : "";
     return `<div class="mc-it ${ok ? "ok" : ""}" data-k="${i.k}">
       <button class="mc-ck" data-ck="${i.k}" aria-pressed="${ok}" title="${ok ? "Desmarcar" : "Marcar como abordado"}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
       <div class="mc-b">
@@ -3022,7 +3140,8 @@ function abaConsulta(T, p) {
     $("#mcd", T).onchange = async e => { st.data = e.target.value || hoje(); if (nota) await salvar(); desenhar(); };
     T.querySelectorAll("[data-acao]").forEach(b => (b.onclick = async () => {
       if (timer || !nota) { if (!vazio()) await salvar(); }
-      if (b.dataset.acao === "pdf") return reportDialog(p);
+      if (b.dataset.acao === "pdf") return verModelo();
+      if (b.dataset.acao === "pdf-escolher") return escolherModelo(() => { desenhar(); verModelo(); });
       const c = consultaDoDia(p, st.data);
       go("avaliacao", { pid: p.id, ...(c ? { cid: c.id } : {}), volta: { id: p.id, tab: "consulta", ...(nota ? { nid: nota.id } : { data: st.data }) } });
     }));
