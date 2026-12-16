@@ -728,6 +728,9 @@ body.mod-aberto{overflow:hidden}
 @media (max-width:820px){.ap-g{grid-template-columns:1fr}.ap-g>div{padding:12px 0 0;border-left:0;border-top:1px solid var(--line);margin-top:12px}.ap-g>div:first-child{border-top:0;margin-top:0;padding-top:0}}
 @media (max-width:1180px){.busca-b span,.busca-b kbd{display:none}.busca-b{justify-content:center;padding:10px 0}.side .sync-st{display:flex!important;justify-content:center;font-size:0;padding:12px 0}.side .sync-st i{width:10px;height:10px}}
 
+.ap-s{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+.ap-s>div,.ap-ckl{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px}
+.ap-ck{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
 /* ===== v17 · comum às 3 opções: monograma gf. e marca discreta ===== */
 .gfc{position:absolute;inset:0;border-radius:50%;background:var(--gf-bg,#2E3620);display:grid;place-items:center;backface-visibility:visible;box-shadow:inset 0 0 0 1px rgba(242,239,230,.1)}
 .gfc b{font-family:var(--sans);font-weight:800;color:#F2EFE6;font-size:calc(var(--s,84px)*.4);letter-spacing:-.06em;line-height:1;transform:translate(-4%,-5%)}
@@ -1596,6 +1599,7 @@ const VIEWS = {
         <div class="field"><span class="label">Acompanhamento (dias após consulta)</span><input class="num" id="cfC" value="${State.config.acompDias}"></div>
         <div class="field"><span class="label">Prazo da dieta (dias úteis)</span><input class="num" id="cfD" value="${State.config.diasDieta ?? 5}"></div>
         <div class="field"><span class="label">Seu WhatsApp (botão "falar comigo" do app)</span><input id="cfW" inputmode="tel" value="${esc(State.config.meuWhats || "5527999364196")}"></div>
+        <div class="field"><span class="label">Dicas do app (padrão para novos pacientes)</span><div class="ap-ckl">${SECOES_APP.map(([k, l]) => `<label class="ap-ck"><input type="checkbox" data-gsec="${k}" ${secoesPadrao().includes(k) ? "checked" : ""}> ${l}</label>`).join("")}</div></div>
         <div class="field"><span class="label">Retorno sugerido (dias depois)</span><input class="num" id="cfR" value="${State.config.retornoDias ?? 30}"></div></div></div>
       <div class="card" style="margin-top:16px"><h3>Mensagens de WhatsApp</h3>
         <p class="muted" style="margin-top:-6px;font-size:13px">Use as palavras entre chaves para o app preencher sozinho: {nome}, {saudacao} (bom dia/boa tarde/boa noite), {dia}, {hora}, {tipo}, {valor}, {plano}, {vencimento}.</p>
@@ -1604,7 +1608,7 @@ const VIEWS = {
     $("#cfS", el).onclick = async () => {
       const n = id => Math.round(num($(id, el).value) ?? 0), c = State.config;
       c.horaIni = Math.min(Math.max(n("#cfI"), 0), 23); c.horaFim = Math.min(Math.max(n("#cfF"), c.horaIni + 1), 24);
-      c.avisoPlano = n("#cfA"); c.lembreteDias = n("#cfL"); c.acompDias = n("#cfC"); c.diasDieta = n("#cfD") || 5; c.retornoDias = n("#cfR") || 30; c.meuWhats = ($("#cfW", el)?.value || "").replace(/\D/g, ""); c.msgs = {};
+      c.avisoPlano = n("#cfA"); c.lembreteDias = n("#cfL"); c.acompDias = n("#cfC"); c.diasDieta = n("#cfD") || 5; c.retornoDias = n("#cfR") || 30; c.guiaSecoes = [...el.querySelectorAll("[data-gsec]:checked")].map(x => x.dataset.gsec); c.meuWhats = ($("#cfW", el)?.value || "").replace(/\D/g, ""); c.msgs = {};
       el.querySelectorAll("[data-msgk]").forEach(t => { if (t.value.trim() !== MSG_PADRAO[t.dataset.msgk]) c.msgs[t.dataset.msgk] = t.value.trim(); });
       await Store.saveConfig(c); toast("Configurações salvas.");
     };
@@ -3216,6 +3220,10 @@ async function appDecifrar(key, v) { const pt = await crypto.subtle.decrypt({ na
 const appRef = sub => FB.ref(Nuvem.db, "pac/" + sub);
 const appPodeNuvem = () => Nuvem.ativada() && Nuvem.init() && Nuvem.auth?.currentUser;
 const appAtivo = p => !p.plano || p.plano.status === "ativo";
+/* seções da aba Dicas do app: só vão as marcadas (padrão nas Configurações, ajuste por paciente) */
+const SECOES_APP = [["doces", "Doce diário"], ["fora", "Refeições fora de casa"], ["livre", "Refeição livre"], ["alcool", "Bebidas alcoólicas"], ["marcas", "Marcas recomendadas"], ["cortes", "Cortes de carne"]];
+const secoesPadrao = () => State.config?.guiaSecoes || SECOES_APP.map(s => s[0]);
+const secoesDe = p => p.app?.secoes || secoesPadrao();
 
 /* doces do guia: os que aparecem na dieta da pessoa; se nenhum, a lista toda */
 function docesDaDieta(refs, todos) {
@@ -3232,7 +3240,11 @@ function appDados(p) {
     ...(a.recado ? { recado: { texto: a.recado, data: a.recadoEm || hoje() } } : {}),
     ...(px ? { retorno: `${px.data}T${px.hora || "00:00"}` } : {}),
     ...(a.dieta ? { dieta: { atualizada: a.dieta.em, refs: a.dieta.refs } } : {}),
-    guia: { doces: docesDaDieta(a.dieta?.refs, G.doces), fora: G.fora, livre: G.livre, alcool_intro: G.alcool_intro, alcool: G.alcool, dose: G.dose, marcas: G.marcas, ...(G.cortes ? { cortes: G.cortes } : {}) },
+    guia: (() => { const S = secoesDe(p), g = {};
+      if (S.includes("doces")) g.doces = docesDaDieta(a.dieta?.refs, G.doces);
+      for (const k of ["fora", "livre", "marcas", "cortes"]) if (S.includes(k) && G[k]) g[k] = G[k];
+      if (S.includes("alcool")) Object.assign(g, { alcool_intro: G.alcool_intro, alcool: G.alcool, dose: G.dose });
+      return g; })(),
     ...(evs.length ? { evol: { datas: evs.map(e => e.data.slice(8, 10) + "/" + e.data.slice(5, 7) + "/" + e.data.slice(0, 4)), peso: evs.map(e => r1(e.peso)), gord: evs.map(e => r1(e.gordura)), magra: evs.map(e => r1(e.massaMagra)), cint: evs.map(e => r1(e.cintura)) } } : {}),
   };
 }
@@ -3301,6 +3313,7 @@ function cartaoApp(p) {
         <small>${falta.length ? `falta ${falta.join(" e ")} no cadastro (é o login do paciente)` : !nuvem ? "ligue a nuvem em Sincronização para publicar" : "login do paciente: celular + data de nascimento"}</small>
         <div class="cc-a"><button class="btn sm" id="apPub" ${falta.length || !nuvem ? "disabled" : ""}>${ok ? "Atualizar no app" : "Publicar no app"}</button>${ok && p.telefone ? `<button class="btn ghost sm" id="apEnv">${icon("whats")} Enviar link</button>` : ""}</div></div>
     </div>
+    <div class="ap-s"><span class="label">Dicas que aparecem no app${a.secoes ? "" : " · padrão"}</span><div>${SECOES_APP.map(([k, l]) => `<label class="ap-ck"><input type="checkbox" data-sec="${k}" ${secoesDe(p).includes(k) ? "checked" : ""}> ${l}</label>`).join("")}</div></div>
     ${ok ? `<div class="ap-n"><div class="card-h" style="margin:0"><span class="label">Anotações que ${esc(primeiroNome(p.nome))} enviou pelo app</span><button class="btn ghost sm" id="apLer">Buscar</button></div><div id="apNl" class="muted" style="font-size:13px">Clique em Buscar para ver.</div></div>` : ""}
   </div>`;
 }
@@ -3310,6 +3323,7 @@ function ligarCartaoApp(T, p) {
   $("#apImp", C_).onclick = () => importarNutrio(p, volta);
   const ver = $("#apVer", C_); if (ver) ver.onclick = () => modal(`<h2>Dieta de ${esc(primeiroNome(p.nome))}</h2><div class="ap-prev">${previaDieta(p.app.dieta.refs)}</div><div class="actions"><button class="btn ghost" id="x">Fechar</button></div>`, (m, close) => ($("#x", m).onclick = close));
   let tR; $("#apRec", C_).oninput = e => { clearTimeout(tR); tR = setTimeout(async () => { const a = p.app ||= {}; a.recado = e.target.value.trim(); a.recadoEm = hoje(); await Store.savePatient(p); }, 700); };
+  C_.querySelectorAll("[data-sec]").forEach(ck => (ck.onchange = async () => { (p.app ||= {}).secoes = [...C_.querySelectorAll("[data-sec]:checked")].map(x => x.dataset.sec); await Store.savePatient(p); toast("Dicas salvas. Clique em Publicar/Atualizar para mandar ao app."); }));
   $("#apPub", C_).onclick = async e => {
     e.target.disabled = true; e.target.textContent = "Publicando…";
     const a = p.app ||= {}; a.recado = $("#apRec", C_).value.trim();
