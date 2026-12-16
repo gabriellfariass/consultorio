@@ -1,0 +1,30 @@
+// Lembretes do app do paciente (roda no GitHub Actions, de graça).
+// Água: 2 em 2 h, das 8h às 20h (Brasília). Retorno: 7 e 2 dias antes, às 8h.
+// Única senha: FIREBASE_SECRET (segredo do banco, colado pelo Gabriel nos "Secrets" do GitHub).
+// As chaves das notificações (VAPID) são derivadas desse segredo e a pública é publicada em config/vapid.
+// Testes: --dry (não envia), --hora=HH, --db=URL, --ns=namespace (emulador), FIREBASE_SECRET=owner no emulador.
+import webpush from 'web-push';import crypto from 'node:crypto';
+const arg=k=>(process.argv.find(a=>a.startsWith('--'+k+'='))||'').split('=').slice(1).join('=');
+const DRY=process.argv.includes('--dry');const DB=arg('db')||process.env.FIREBASE_DB;const NS=arg('ns');const SEG=process.env.FIREBASE_SECRET;
+if(!DB||!SEG){console.error('Falta FIREBASE_DB ou FIREBASE_SECRET');process.exit(1)}
+const U=p=>`${DB}/${p}.json?`+(NS?`ns=${NS}&`:'')+(SEG==='owner'?'':`auth=${encodeURIComponent(SEG)}`);
+const H=SEG==='owner'?{Authorization:'Bearer owner'}:{};
+const api=async(p,o={})=>{const r=await fetch(U(p),{...o,headers:H});if(!r.ok)throw new Error(p+' '+r.status);return r.json()};
+// VAPID derivado do segredo
+const b64u=b=>Buffer.from(b).toString('base64url');
+const ec=crypto.createECDH('prime256v1');ec.setPrivateKey(crypto.createHash('sha256').update('gf-vapid|'+SEG).digest());
+const VPUB=b64u(ec.getPublicKey()),VPRIV=b64u(ec.getPrivateKey());
+if((await api('config/vapid'))!==VPUB&&!DRY)await api('config/vapid',{method:'PUT',body:JSON.stringify(VPUB)});
+webpush.setVapidDetails('https://gabriellfariass.github.io/consultorio/paciente/',VPUB,VPRIV);
+const agora=new Date(Date.now()-3*3600e3);// Brasília (UTC-3)
+const hora=arg('hora')?+arg('hora'):agora.getUTCHours();const hoje=agora.toISOString().slice(0,10);
+const AGUA=['Hora da água 💧','Bora um copo de água? 💧','Lembrete: beba água agora 💧','Já bebeu água nas últimas horas? 💧'];
+const pac=(await api('pac'))||{};let env=0,rem=0;const log=[];
+for(const[pid,p]of Object.entries(pac)){if(!p||p.ativo!==true||!p.push)continue;const msgs=[];
+  if(hora>=8&&hora<=20&&hora%2===0&&p.agua!==false)msgs.push({titulo:AGUA[(hora/2)%AGUA.length|0],texto:'Seu corpo agradece. Toque para ver sua próxima refeição.',tag:'agua'});
+  if(hora===8&&p.retorno){const d=Math.round((Date.parse(p.retorno+'T12:00:00Z')-Date.parse(hoje+'T12:00:00Z'))/864e5);const dt=p.retorno.slice(8,10)+'/'+p.retorno.slice(5,7);
+    if(d===7||d===2)msgs.push({titulo:`Faltam ${d} dias para o seu retorno`,texto:`Sua consulta é em ${dt}. Anote no app como foi a semana para o Gabriel.`,tag:'retorno'})}
+  for(const m of msgs)for(const[k,s]of Object.entries(p.push)){log.push(`${pid.slice(0,6)}… ${m.tag}`);if(DRY){env++;continue}
+    try{await webpush.sendNotification({endpoint:s.endpoint,keys:s.keys},JSON.stringify(m),{TTL:3600});env++}
+    catch(e){if(e.statusCode===404||e.statusCode===410){await api(`pac/${pid}/push/${k}`,{method:'DELETE'});rem++}else console.error('falha',e.statusCode||e.message)}}}
+console.log(`hora ${hora}h · enviados ${env} · inscrições vencidas removidas ${rem}`);if(DRY)console.log(log.join('\n'));
