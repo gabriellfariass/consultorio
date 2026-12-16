@@ -3243,6 +3243,7 @@ function appDados(p) {
     guia: (() => { const S = secoesDe(p), g = {};
       if (S.includes("doces")) g.doces = docesDaDieta(a.dieta?.refs, G.doces);
       for (const k of ["fora", "livre", "marcas", "cortes"]) if (S.includes(k) && G[k]) g[k] = G[k];
+      if (S.includes("cortes") && G.cortes_obs) g.cortes_obs = G.cortes_obs;
       if (S.includes("alcool")) Object.assign(g, { alcool_intro: G.alcool_intro, alcool: G.alcool, dose: G.dose });
       return g; })(),
     ...(evs.length ? { evol: { datas: evs.map(e => e.data.slice(8, 10) + "/" + e.data.slice(5, 7) + "/" + e.data.slice(0, 4)), peso: evs.map(e => r1(e.peso)), gord: evs.map(e => r1(e.gordura)), magra: evs.map(e => r1(e.massaMagra)), cint: evs.map(e => r1(e.cintura)) } } : {}),
