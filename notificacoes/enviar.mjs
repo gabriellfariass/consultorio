@@ -6,7 +6,7 @@
 import webpush from 'web-push';import crypto from 'node:crypto';
 const arg=k=>(process.argv.find(a=>a.startsWith('--'+k+'='))||'').split('=').slice(1).join('=');
 const DRY=process.argv.includes('--dry');const DB=arg('db')||process.env.FIREBASE_DB;const NS=arg('ns');const SEG=process.env.FIREBASE_SECRET;
-if(!DB||!SEG){console.error('Falta FIREBASE_DB ou FIREBASE_SECRET');process.exit(1)}
+if(!DB||!SEG){console.log('Lembretes ainda desligados: falta o secret FIREBASE_SECRET no GitHub.');process.exit(0)}
 const U=p=>`${DB}/${p}.json?`+(NS?`ns=${NS}&`:'')+(SEG==='owner'?'':`auth=${encodeURIComponent(SEG)}`);
 const H=SEG==='owner'?{Authorization:'Bearer owner'}:{};
 const api=async(p,o={})=>{const r=await fetch(U(p),{...o,headers:H});if(!r.ok)throw new Error(p+' '+r.status);return r.json()};
