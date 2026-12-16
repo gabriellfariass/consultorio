@@ -458,6 +458,58 @@ table.t tr.tot td{font-weight:800;border-top:1px solid var(--line2)}
   .tema{flex-direction:column;margin:0 4px 8px;border-radius:18px}
   .content,.top{padding-left:20px;padding-right:20px}
 }
+
+/* ---------- modo consulta ---------- */
+.chip.inv{background:var(--inv);color:var(--inv-text);border-color:var(--inv)}
+.mc-top{display:flex;align-items:center;gap:16px;padding:14px 18px;margin-bottom:16px;flex-wrap:wrap}
+.mc-tt{flex:1;min-width:170px}.mc-tt h3{font-size:17px;display:flex;align-items:center;gap:8px}.mc-tt .muted{font-size:12.5px}
+.mc-ring{position:relative;width:50px;height:50px;flex:none}
+.mc-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.mc-ring circle{fill:none;stroke:var(--line2);stroke-width:3.5}
+.mc-ring circle.v{stroke:var(--olive);stroke-linecap:round;transition:stroke-dasharray .45s cubic-bezier(.2,.8,.2,1)}
+.mc-ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:12.5px;font-variant-numeric:tabular-nums}
+.mc-date{width:auto;max-width:170px}
+.mc-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.mc-list{display:flex;flex-direction:column;gap:10px}
+.mc-it{display:flex;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;transition:border-color .2s,background .2s;animation:enter3d .45s cubic-bezier(.2,.8,.2,1) both}
+.mc-it:focus-within{border-color:var(--line2)}
+.mc-ck{flex:none;width:34px;height:34px;border-radius:50%;border:1.5px solid var(--line2);background:transparent;display:grid;place-items:center;cursor:pointer;transition:.2s;padding:0;margin-top:-3px}
+.mc-ck svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .3s ease}
+.mc-ck:hover{border-color:var(--olive-b);background:var(--olive-t)}
+.mc-it.ok .mc-ck{background:var(--olive);border-color:var(--olive);color:var(--bg)}
+.mc-it.ok .mc-ck svg{stroke-dashoffset:0}
+.mc-it.ok{background:var(--card2)}
+.mc-it.ok .mc-h b{color:var(--muted)}
+.mc-b{flex:1;min-width:0}
+.mc-h{display:flex;align-items:center;gap:10px;min-height:28px;flex-wrap:wrap}
+.mc-h b{font-size:15px;letter-spacing:-.01em;transition:color .2s}
+.mc-n{font-size:11px;font-weight:700;color:var(--faint);font-variant-numeric:tabular-nums;letter-spacing:.06em}
+.mc-d{margin:4px 0 0;font-size:12.5px;color:var(--muted);line-height:1.5}
+.mc-subs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.mc-subs button{border:1px dashed var(--line2);background:transparent;color:var(--muted);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;transition:.15s}
+.mc-subs button:hover{color:var(--text);border-color:var(--faint)}
+.mc-subs button.on{border-style:solid;border-color:var(--olive-b);background:var(--olive-t);color:var(--olive)}
+.mc-subs button.on::before{content:"✓ "}
+.mc-ad{margin-top:10px}.mc-ad .label{flex:none}
+.mc-ta{display:block;width:100%;margin-top:10px;resize:none;overflow:hidden;min-height:40px;border:1px solid transparent;background:var(--input);border-radius:12px;padding:9px 12px;font-size:14px;line-height:1.55;outline:none;transition:border-color .15s}
+.mc-ta:focus{border-color:var(--olive-b)}
+.mc-ta::placeholder{color:var(--faint)}
+.mc-livre{padding:14px 16px}.mc-livre .priv{display:block;margin-top:8px;font-size:12px}
+.mc-side{position:sticky;top:12px;display:flex;flex-direction:column;gap:12px}
+.mc-side .card{padding:14px 16px}
+.mc-kv{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;padding:7px 0;border-bottom:1px solid var(--line)}
+.mc-kv:last-child{border-bottom:0}
+.mc-kv span:first-child{color:var(--muted)}
+.mc-obs{margin:8px 0 0;font-size:12.5px;color:var(--muted);line-height:1.5;white-space:pre-wrap}
+.mc-metas p{margin:8px 0 4px;font-size:13.5px;line-height:1.55;white-space:pre-wrap}
+.mc-del{align-self:flex-start;border-color:transparent!important;color:var(--faint)!important;background:none!important}.mc-del:hover{color:var(--red)!important}
+.tabs{overflow-x:auto;scrollbar-width:none;max-width:100%}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:none;white-space:nowrap}
+.mc-falta{margin:0 0 14px;padding-left:20px;line-height:1.8;font-size:14px}
+.mc-chk{display:flex;align-items:center;gap:10px;font-size:14px;margin:4px 0 10px;cursor:pointer}.mc-chk input{width:18px;height:18px;accent-color:var(--olive)}
+@media (max-width:1180px){.mc-grid{grid-template-columns:1fr}.mc-side{position:static;order:-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}.mc-del{grid-column:1/-1}}
+@media (hover:none){.mc-ck{width:40px;height:40px}.mc-subs button{padding:8px 14px;font-size:13px}.mc-ta{font-size:16px}}
+@media (max-width:1440px){.view-paciente .tabs{flex-basis:100%;width:max-content;flex-grow:0}.view-paciente .toolbar>div[style]{display:none}}
+@media (max-width:700px){.mc-top{gap:10px;padding:12px 14px}.mc-tt{flex:1 1 calc(100% - 70px)}.mc-top .seg{flex-basis:100%}.mc-top .seg button{flex:1}.mc-date{max-width:none;flex:1;min-width:0}.mc-top .btn{flex:1}.mc-it{padding:12px;gap:10px}}
 /* ---------- celular ---------- */
 @media (max-width:700px){
   html,body{font-size:14px}
@@ -1638,7 +1690,7 @@ VIEWS.avaliacao = el => {
       <div class="err" id="err"></div>
       <button class="btn block" id="save">Salvar avaliação</button>
       <button class="btn ghost block" id="cancel" style="margin-top:8px">Cancelar</button>`;
-    $("#save").onclick = save; $("#cancel").onclick = () => go("paciente", pid);
+    $("#save").onclick = save; $("#cancel").onclick = () => go("paciente", State.param.volta || pid);
   };
   const save = async () => {
     read();
@@ -1651,7 +1703,7 @@ VIEWS.avaliacao = el => {
     else { a.id = "A" + Date.now().toString(36); a.criadoEm = new Date().toISOString(); p.avaliacoes.push(a); }
     const cs = (State.param.cid && p.consultas?.find(c => c.id === State.param.cid)) || (!aid && p.consultas?.find(c => c.data === a.data && !["faltou", "cancelada"].includes(c.status)));
     if (cs && !["faltou", "cancelada"].includes(cs.status)) { cs.status = "realizada"; a.consultaId = cs.id; }
-    await Store.savePatient(p); toast("Avaliação salva."); if (aid) go("paciente", pid); else sugerirDieta(p, () => go("paciente", pid));
+    await Store.savePatient(p); toast("Avaliação salva."); const volta = State.param.volta || pid; if (aid) go("paciente", volta); else sugerirDieta(p, () => go("paciente", volta));
   };
   el.addEventListener("input", e => { if (e.target.dataset.k === "naf") $("#nafSel").value = NAF_PADRAO.some(([, v]) => v === num(e.target.value)) ? num(e.target.value) : "x"; live(); });
   $("#nafSel").onchange = e => { if (e.target.value !== "x") { el.querySelector('[data-k="naf"]').value = String(e.target.value).replace(".", ","); live(); } else el.querySelector('[data-k="naf"]').focus(); };
@@ -1679,7 +1731,7 @@ VIEWS.paciente = el => {
     const cls = !bom ? "" : (d * bom > 0 ? "good" : "bad");
     return `<span class="dl ${cls}">${d > 0 ? "▲" : "▼"} ${fmt(Math.abs(d), casas)}</span><span>vs ${fmtDate(pen.data).slice(0, 6)}</span>`;
   };
-  const tabs = [["geral", "Visão geral"], ["notas", "Anotações"], ["evolucao", "Evolução"], ["avaliacoes", "Avaliações"], ["comparar", "Comparar"], ["plano", "Plano"], ["financeiro", "Financeiro"]];
+  const tabs = [["geral", "Visão geral"], ["consulta", "Modo consulta"], ["notas", "Anotações"], ["evolucao", "Evolução"], ["avaliacoes", "Avaliações"], ["comparar", "Comparar"], ["plano", "Plano"], ["financeiro", "Financeiro"]];
   el.innerHTML = `<div class="toolbar"><div class="tabs">${tabs.map(([k, l]) => `<button data-t="${k}" class="${k === tab ? "on" : ""}">${l}</button>`).join("")}</div><div style="flex:1"></div>
     <button class="btn ghost" id="ed">Cadastro</button>${lista.length ? '<button class="btn ghost" id="pdf">Relatório PDF</button>' : ""}<button class="btn accent" id="nv">${icon("mais")} Nova avaliação</button></div><div id="tab"></div>`;
   el.querySelectorAll("[data-t]").forEach(b => (b.onclick = () => go("paciente", { id: p.id, tab: b.dataset.t })));
@@ -1687,6 +1739,7 @@ VIEWS.paciente = el => {
   $("#nv", el).onclick = () => go("avaliacao", { pid: p.id });
   if ($("#pdf", el)) $("#pdf", el).onclick = () => reportDialog(p);
   const T = $("#tab", el);
+  if (tab === "consulta") return abaConsulta(T, p);
   if (tab === "notas") return abaNotas(T, p);
   if (tab === "plano") return abaPlano(T, p);
   if (tab === "financeiro") return abaFinanceiro(T, p);
@@ -2258,6 +2311,7 @@ function consultaForm(c = {}, p0 = null) {
       <button class="btn ghost sm" data-w="lembrete">${icon("whats")} Lembrete</button>
       <button class="btn ghost sm" data-w="cobranca">${icon("whats")} Cobrança</button>
       <button class="btn ghost sm" id="lav">Lançar avaliação</button>
+      <button class="btn ghost sm" id="mcons">${icon("check")} Modo consulta</button>
       <button class="btn ghost sm" id="anot">${icon("nota")} Anotações</button>
       <button class="btn ghost sm" id="vp">Abrir paciente</button></div></div>`}
     <div class="err" id="err"></div>
@@ -2285,6 +2339,7 @@ function consultaForm(c = {}, p0 = null) {
     if (!nova) {
       m.querySelectorAll("[data-w]").forEach(b => (b.onclick = async () => { const r = await save(true); if (r) abrirWhats(b.dataset.w, r.p, r.obj, b.dataset.w + ":" + r.obj.id); }));
       $("#lav", m).onclick = async () => { const r = await save(true); if (r) { close(); go("avaliacao", { pid: r.p.id, cid: r.obj.id }); } };
+      $("#mcons", m).onclick = async () => { const r = await save(true); if (r) { close(); go("paciente", { id: r.p.id, tab: "consulta", data: r.obj.data }); } };
       $("#anot", m).onclick = async () => { const r = await save(true); if (r) { close(); go("paciente", { id: r.p.id, tab: "notas", data: r.obj.data }); } };
       $("#vp", m).onclick = () => { close(); go("paciente", { id: p0.id, tab: "financeiro" }); };
       $("#del", m).onclick = async () => {
@@ -2656,13 +2711,13 @@ const consultaDoDia = (p, d) => (p.consultas || []).find(c => c.data === d && ![
 function cartaoUltimaNota(p) {
   const n = ultimaNota(p);
   return `<div class="card fade nota-mini" style="padding:14px 20px"><div class="card-h" style="margin-bottom:${n ? 6 : 0}px"><h3 style="font-size:14.5px">${icon("nota")} Última anotação ${n ? `<span class="muted">· ${fmtDate(n.data)}</span>` : '<span class="muted">· nenhuma ainda</span>'}</h3><button class="btn ghost sm" id="gNotas">${n ? "Ver anotações" : `${icon("mais")} Anotar`}</button></div>
-    ${n ? `<div class="nm-tags">${n.tags.map(t => `<span class="chip">${tagNome(t)}</span>`).join("")}${n.adesao != null ? `<span class="chip ${n.adesao >= 80 ? "ok" : n.adesao >= 50 ? "warn" : "bad"}">adesão ${n.adesao}%</span>` : ""}</div><p class="nm-txt">${esc(n.texto || "")}</p>` : ""}</div>`;
+    ${n ? `<div class="nm-tags">${n.roteiro ? `<span class="chip inv">${roteiroResumo(n.roteiro)}</span>` : ""}${n.tags.map(t => `<span class="chip">${tagNome(t)}</span>`).join("")}${n.adesao != null ? `<span class="chip ${n.adesao >= 80 ? "ok" : n.adesao >= 50 ? "warn" : "bad"}">adesão ${n.adesao}%</span>` : ""}</div><p class="nm-txt">${esc(roteiroTexto(n))}</p>` : ""}</div>`;
 }
 
 function abaNotas(T, p) {
   p.anotacoes ||= [];
   const prm = State.param || {};
-  let nota = prm.nid ? p.anotacoes.find(n => n.id === prm.nid) : null;
+  let nota = prm.nid ? p.anotacoes.find(n => n.id === prm.nid && !n.roteiro) || null : null;
   const rascunho = nota ? { ...nota, tags: [...nota.tags] } : { data: prm.data || hoje(), tags: [], adesao: null, texto: "" };
   let filtro = "", busca = "";
   T.innerHTML = `<div class="notas">
@@ -2724,22 +2779,223 @@ function abaNotas(T, p) {
 
   function lista() {
     const todas = notasDe(p), q = busca.trim().toLowerCase();
-    const ns = todas.filter(n => (!filtro || n.tags.includes(filtro)) && (!q || (n.texto || "").toLowerCase().includes(q)));
+    const ns = todas.filter(n => (!filtro || n.tags.includes(filtro)) && (!q || roteiroTexto(n).toLowerCase().includes(q)));
     $("#nq", T).textContent = todas.length ? `(${todas.length})` : "";
     const ad = todas.filter(n => n.adesao != null).slice().reverse();
     $("#nchart", T).innerHTML = ad.length >= 2 ? `<div class="label" style="margin-bottom:4px">Adesão à dieta ao longo das consultas</div><div class="chart-wrap">${graficoLinha(ad.map(n => ({ rotulo: fmtDate(n.data).slice(0, 6), data: n.data, v: n.adesao })), { unidade: "%", casas: 0, altura: 150, largura: 520, cor: C().oliva })}</div>` : "";
     if ($("#nchart .chart-wrap", T)) ligarDicas($("#nchart .chart-wrap", T));
     $("#nl", T).innerHTML = ns.length ? ns.map(n => `<div class="ni ${nota && n.id === nota.id ? "on" : ""}" data-nid="${n.id}">
         <div class="ni-h"><b>${(d => d[0].toUpperCase() + d.slice(1))(diaExtenso(n.data))}/${n.data.slice(0, 4)}</b>${n.cid ? '<span class="muted" style="font-size:11.5px">· consulta</span>' : ""}<span style="flex:1"></span>${n.adesao != null ? `<span class="chip ${n.adesao >= 80 ? "ok" : n.adesao >= 50 ? "warn" : "bad"}">adesão ${n.adesao}%</span>` : ""}</div>
-        ${n.tags.length ? `<div class="nm-tags">${n.tags.map(t => `<span class="chip">${tagNome(t)}</span>`).join("")}</div>` : ""}
-        <p>${esc(n.texto || "") || '<span class="muted">(sem texto)</span>'}</p></div>`).join("")
+        ${n.roteiro || n.tags.length ? `<div class="nm-tags">${n.roteiro ? `<span class="chip inv">${roteiroResumo(n.roteiro)}</span>` : ""}${n.tags.map(t => `<span class="chip">${tagNome(t)}</span>`).join("")}</div>` : ""}
+        <p>${esc(roteiroTexto(n)) || '<span class="muted">(sem texto)</span>'}</p></div>`).join("")
       : `<div class="empty" style="padding:26px 10px">${todas.length ? "Nada encontrado com esse filtro." : "Ainda não tem anotações. Escreva ao lado: salva sozinho."}</div>`;
-    T.querySelectorAll("[data-nid]").forEach(r => (r.onclick = async () => { if (timer) await salvar(); go("paciente", { id: p.id, tab: "notas", nid: r.dataset.nid }); }));
+    T.querySelectorAll("[data-nid]").forEach(r => (r.onclick = async () => { if (timer) await salvar(); const alvo = p.anotacoes.find(n => n.id === r.dataset.nid); go("paciente", { id: p.id, tab: alvo?.roteiro ? "consulta" : "notas", nid: r.dataset.nid }); }));
   }
   $("#nb", T).oninput = e => { busca = e.target.value; lista(); };
   T.querySelectorAll("[data-f]").forEach(b => (b.onclick = () => { filtro = b.dataset.f; T.querySelectorAll("[data-f]").forEach(x => x.classList.toggle("on", x === b)); lista(); }));
   lista();
   if (!nota && prm.foco !== false) setTimeout(() => ta.focus(), 50);
+}
+
+/* ============================================================
+   MODO CONSULTA: roteiro de tópicos (1ª consulta / retorno) com check e anotação por tópico.
+   Fica guardado como uma anotação do paciente (p.anotacoes), com o campo extra
+   roteiro = { tipo: "primeira"|"retorno", itens: { chave: { ok, txt } }, concluida }
+   Assim já vai trancado no arquivo do paciente, sincroniza com o celular e nunca vai para o PDF.
+   ============================================================ */
+const ROTEIROS = {
+  primeira: { nome: "1ª consulta", itens: [
+    { k: "p_anamnese", t: "Revisão da anamnese" },
+    { k: "p_obs", t: "Observações e preferências", d: "Observações feitas na anamnese." },
+    { k: "p_saude", t: "Histórico de saúde" },
+    { k: "p_metas", t: "Metas e objetivos", d: "Perguntar o que ele acha que é “seguir dieta”: desfazer a ideia de restrição exagerada e de não poder mais ter vida social.",
+      subs: ["Metas e objetivos", "O que é “seguir dieta” para ele", "Vida social"] },
+    { k: "p_aval", t: "Avaliação física", acao: "avaliacao" },
+    { k: "p_pdf", t: "Apresentar o PDF", acao: "pdf" },
+    { k: "p_duvidas", t: "Tirar dúvidas" },
+    { k: "p_reforco", t: "Reforçar a meta até o retorno", d: "prazo" },
+  ] },
+  retorno: { nome: "Retorno", itens: [
+    { k: "r_exp", t: "Experiência com o plano", d: "Como foi? Quais foram as facilidades e as dificuldades?", adesao: true },
+    { k: "r_pontos", t: "Pontos positivos e negativos", subs: ["Situações de maior dificuldade", "O que deu certo", "O que não funcionou"] },
+    { k: "r_sintomas", t: "Sinais e sintomas", subs: ["Fome e saciedade", "Disposição e energia", "Intestino", "Sono", "Treinos"] },
+    { k: "r_aval", t: "Avaliação física", acao: "avaliacao" },
+    { k: "r_objetivos", t: "Reavaliação dos objetivos" },
+    { k: "r_ajustes", t: "Ajustes na estratégia nutricional", subs: ["Quantidades", "Substituições", "Horários e refeições", "Novas opções", "Adaptações às dificuldades"] },
+    { k: "r_educacao", t: "Dúvidas e educação nutricional" },
+    { k: "r_metas", t: "Novas metas até o próximo retorno" },
+  ] },
+};
+const roteiroItens = r => ROTEIROS[r.tipo]?.itens || [];
+const roteiroFeitos = r => roteiroItens(r).filter(i => r.itens?.[i.k]?.ok).length;
+const roteiroResumo = r => `${ROTEIROS[r.tipo]?.nome || "Consulta"} · ${roteiroFeitos(r)}/${roteiroItens(r).length} tópicos`;
+/* texto da consulta inteira (usado na busca e no cartão "Última anotação") */
+function roteiroTexto(n) {
+  const r = n.roteiro; if (!r) return n.texto || "";
+  const partes = roteiroItens(r).filter(i => (r.itens?.[i.k]?.txt || "").trim()).map(i => `${i.t}: ${r.itens[i.k].txt.trim()}`);
+  if ((n.texto || "").trim()) partes.push(n.texto.trim());
+  return partes.join("\n");
+}
+/* metas combinadas na consulta anterior (para lembrar no retorno) */
+function metasAnteriores(p, antesDe) {
+  const ant = notasDe(p).filter(n => n.roteiro && n.data < antesDe && !String(n.id).includes("~"));
+  for (const n of ant) {
+    const r = n.roteiro, t = (r.itens?.r_metas?.txt || r.itens?.p_reforco?.txt || r.itens?.p_metas?.txt || "").trim();
+    if (t) return { data: n.data, txt: t };
+  }
+  return null;
+}
+function tipoProvavel(p, data) {
+  const c = consultaDoDia(p, data);
+  if (c?.tipo === "retorno") return "retorno";
+  const antes = (p.consultas || []).some(x => x.data < data && atendida(x)) || (p.avaliacoes || []).some(a => a.data < data) || (p.anotacoes || []).some(n => n.roteiro && n.data < data);
+  return antes ? "retorno" : "primeira";
+}
+
+function abaConsulta(T, p) {
+  p.anotacoes ||= [];
+  const prm = State.param || {};
+  const data0 = prm.data || hoje();
+  // continua a consulta já começada nesta data (a original, não uma cópia de outra versão)
+  let nota = prm.nid ? p.anotacoes.find(n => n.id === prm.nid && n.roteiro)
+    : p.anotacoes.filter(n => n.roteiro && n.data === data0).sort((a, b) => String(a.id).includes("~") - String(b.id).includes("~"))[0];
+  const r = nota ? structuredClone(nota.roteiro) : { tipo: tipoProvavel(p, data0), itens: {} };
+  r.itens ||= {};
+  const st = { data: nota?.data || data0, texto: nota?.texto || "", adesao: nota?.adesao ?? null };
+  const outra = nota && String(nota.id).includes("~");
+  const ultAval = lastEval(p), ru = ultAval ? Calc.tudo(ultAval, p) : null;
+  const diasD = State.config?.diasDieta ?? 5;
+
+  const it = k => (r.itens[k] ||= { ok: false, txt: "" });
+  const temAvalNoDia = () => (p.avaliacoes || []).some(a => a.data === st.data);
+  const dica = i => i.d === "prazo" ? `Lembrar que a dieta chega em até ${diasD} dias úteis (${fmtDate(diasUteis(st.data, diasD))}).` : i.d || "";
+  const subFeito = (k, s) => new RegExp(`^${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:`, "mi").test(r.itens[k]?.txt || "");
+
+  const itemHTML = (i, n) => {
+    const x = r.itens[i.k] || {}, ok = !!x.ok;
+    const acao = i.acao === "avaliacao" ? (temAvalNoDia() ? `<span class="chip ok">${icon("check")} lançada hoje</span><button class="btn ghost sm" data-acao="avaliacao">Nova</button>` : `<button class="btn ghost sm" data-acao="avaliacao">${icon("mais")} Fazer avaliação</button>`)
+      : i.acao === "pdf" ? ((p.avaliacoes || []).length ? `<button class="btn ghost sm" data-acao="pdf">Abrir PDF</button>` : `<span class="muted" style="font-size:12px">precisa de uma avaliação</span>`) : "";
+    return `<div class="mc-it ${ok ? "ok" : ""}" data-k="${i.k}">
+      <button class="mc-ck" data-ck="${i.k}" aria-pressed="${ok}" title="${ok ? "Desmarcar" : "Marcar como abordado"}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+      <div class="mc-b">
+        <div class="mc-h"><span class="mc-n">${String(n + 1).padStart(2, "0")}</span><b>${i.t}</b><span style="flex:1"></span>${acao}</div>
+        ${dica(i) ? `<p class="mc-d">${dica(i)}</p>` : ""}
+        ${i.subs ? `<div class="mc-subs">${i.subs.map(s => `<button data-sub="${i.k}" data-s="${esc(s)}" class="${subFeito(i.k, s) ? "on" : ""}">${esc(s)}</button>`).join("")}</div>` : ""}
+        ${i.adesao ? `<div class="ad mc-ad"><span class="label">Adesão</span><input type="range" id="mad" min="0" max="100" step="5" value="${st.adesao ?? 50}" class="${st.adesao == null ? "vazio" : ""}"><b id="madv">${st.adesao == null ? "—" : st.adesao + "%"}</b><button class="btn ghost sm" id="madl">Limpar</button></div>` : ""}
+        <textarea class="mc-ta" data-ta="${i.k}" rows="1" placeholder="${i.subs ? "Toque nos itens acima ou escreva livre…" : "Anotações sobre este tópico…"}">${esc(x.txt || "")}</textarea>
+      </div></div>`;
+  };
+
+  const desenhar = () => {
+    const itens = roteiroItens(r), feitos = roteiroFeitos(r), tot = itens.length, pct = tot ? feitos / tot : 0;
+    const c = consultaDoDia(p, st.data), metas = r.tipo === "retorno" ? metasAnteriores(p, st.data) : null;
+    const ultNota = notasDe(p).find(n => n.data < st.data && (n.adesao != null));
+    T.innerHTML = `<div class="mc">
+      <div class="card mc-top fade">
+        <div class="mc-ring" style="--p:${pct}"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19"/><circle class="v" cx="22" cy="22" r="19" pathLength="100" style="stroke-dasharray:${pct * 100} 100"/></svg><b id="mcq">${feitos}/${tot}</b></div>
+        <div class="mc-tt"><h3>Modo consulta${outra ? ' <span class="chip warn">outra versão</span>' : ""}</h3><span class="muted" id="mcs">${nota ? (nota.roteiro?.concluida ? "Concluída · salvo ✓" : "Salvo ✓") : "Salva sozinho enquanto você marca e escreve"}</span></div>
+        <div class="seg" id="mct">${Object.entries(ROTEIROS).map(([k, v]) => `<button data-tipo="${k}" class="${r.tipo === k ? "on" : ""}">${v.nome}</button>`).join("")}</div>
+        <input type="date" id="mcd" value="${st.data}" class="mc-date">
+        <button class="btn accent" id="mcf">${r.concluida ? "Concluída ✓" : "Concluir consulta"}</button>
+      </div>
+      <div class="mc-grid">
+        <div class="mc-list">${itens.map(itemHTML).join("")}
+          <div class="card mc-livre fade"><span class="label">Outras anotações</span><textarea class="mc-ta" id="mcl" rows="2" placeholder="Qualquer coisa fora do roteiro…">${esc(st.texto)}</textarea>
+          <span class="muted priv">${icon("lock")} Fica só com você: não vai para o PDF do paciente.</span></div></div>
+        <aside class="mc-side">
+          <div class="card fade"><span class="label">${st.data === hoje() ? "Hoje" : fmtDate(st.data)}</span>
+            <div class="mc-kv">${c ? `<span>${TIPOS[c.tipo]?.[0]} · ${hm(c.hora) || "sem horário"}</span><span class="chip">${CONS_ST[c.status][0]}</span>` : '<span class="muted">Sem consulta marcada nesta data</span>'}</div>
+            ${ru ? `<div class="mc-kv"><span>Última avaliação</span><b>${fmtDate(ultAval.data)}</b></div><div class="mc-kv"><span>Peso</span><b>${fmt(ru.peso, 1, "kg")}</b></div>${ru.gordura != null ? `<div class="mc-kv"><span>% Gordura</span><b>${fmt(ru.gordura, 1, "%")}</b></div>` : ""}` : '<div class="mc-kv"><span class="muted">Ainda sem avaliação física</span></div>'}
+            ${p.obs ? `<p class="mc-obs">${esc(p.obs)}</p>` : ""}</div>
+          ${r.tipo === "retorno" ? `<div class="card fade mc-metas"><span class="label">Metas combinadas ${metas ? `em ${fmtDate(metas.data)}` : ""}</span>${metas ? `<p>${esc(metas.txt)}</p>` : '<p class="muted">Nenhuma meta anotada no Modo consulta anterior.</p>'}${ultNota ? `<div class="mc-kv"><span>Adesão anterior</span><span class="chip ${ultNota.adesao >= 80 ? "ok" : ultNota.adesao >= 50 ? "warn" : "bad"}">${ultNota.adesao}%</span></div>` : ""}</div>` : ""}
+          ${nota ? `<button class="btn ghost danger sm mc-del" id="mcx">Apagar este roteiro</button>` : ""}
+        </aside></div></div>`;
+    ligar();
+  };
+
+  let timer = null;
+  const status = t => { const e = $("#mcs", T); if (e) e.textContent = t; };
+  const vazio = () => !Object.values(r.itens).some(x => x.ok || (x.txt || "").trim()) && !st.texto.trim() && st.adesao == null && !r.concluida;
+  const salvar = async () => {
+    clearTimeout(timer); timer = null;
+    if (!nota && vazio()) return;
+    const agora = new Date().toISOString(), c = consultaDoDia(p, st.data);
+    if (!nota) { nota = { id: "N" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), criadaEm: agora, tags: [] }; p.anotacoes.push(nota); State.param = { ...(State.param || {}), id: p.id, tab: "consulta", nid: nota.id }; }
+    Object.assign(nota, { data: st.data, cid: c?.id || null, tags: nota.tags || [], adesao: st.adesao, texto: st.texto, roteiro: structuredClone(r), editadaEm: agora });
+    status("Salvando…");
+    await Store.savePatient(p);
+    status((r.concluida ? "Concluída · salvo ✓ " : "Salvo ✓ ") + new Date().toTimeString().slice(0, 5));
+    if (!$("#mcx", T)) { const b = document.createElement("button"); b.className = "btn ghost danger sm mc-del"; b.id = "mcx"; b.textContent = "Apagar este roteiro"; $(".mc-side", T).append(b); b.onclick = apagar; }
+  };
+  const agendar = () => { status("Digitando…"); clearTimeout(timer); timer = setTimeout(salvar, 800); };
+  const progresso = () => {
+    const f = roteiroFeitos(r), tot = roteiroItens(r).length;
+    $("#mcq", T).textContent = `${f}/${tot}`; $(".mc-ring", T).style.setProperty("--p", f / tot);
+    $(".mc-ring .v", T).style.strokeDasharray = `${(f / tot) * 100} 100`;
+  };
+  const crescer = ta => { ta.style.height = "auto"; ta.style.height = Math.max(ta.scrollHeight + 2, 40) + "px"; };
+  const apagar = async () => {
+    if (!nota || !confirm("Apagar o roteiro desta consulta, com todas as anotações dos tópicos? Isso não pode ser desfeito.")) return;
+    clearTimeout(timer); p.anotacoes = p.anotacoes.filter(n => n !== nota); await Store.savePatient(p); toast("Roteiro apagado."); go("paciente", { id: p.id, tab: "consulta", data: st.data });
+  };
+
+  function ligar() {
+    T.querySelectorAll(".mc-ta").forEach(ta => { crescer(ta); });
+    T.querySelectorAll("[data-ta]").forEach(ta => (ta.oninput = () => {
+      const k = ta.dataset.ta; it(k).txt = ta.value; crescer(ta);
+      T.querySelectorAll(`[data-sub="${k}"]`).forEach(b => b.classList.toggle("on", subFeito(k, b.dataset.s)));
+      agendar();
+    }));
+    T.querySelectorAll(".mc-ta").forEach(ta => (ta.onblur = () => timer && salvar()));
+    $("#mcl", T).oninput = e => { st.texto = e.target.value; crescer(e.target); agendar(); };
+    T.querySelectorAll("[data-ck]").forEach(b => (b.onclick = () => {
+      const x = it(b.dataset.ck); x.ok = !x.ok; x.okEm = x.ok ? new Date().toISOString() : null;
+      b.closest(".mc-it").classList.toggle("ok", x.ok); b.setAttribute("aria-pressed", x.ok);
+      progresso(); salvar();
+    }));
+    T.querySelectorAll("[data-sub]").forEach(b => (b.onclick = () => {
+      const k = b.dataset.sub, s = b.dataset.s, ta = T.querySelector(`[data-ta="${k}"]`);
+      if (!subFeito(k, s)) { ta.value = (ta.value && !ta.value.endsWith("\n") ? ta.value + "\n" : ta.value) + s + ": "; }
+      it(k).txt = ta.value; b.classList.add("on"); crescer(ta);
+      // cursor no fim da linha do item
+      const m = new RegExp(`^${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:.*$`, "mi").exec(ta.value);
+      ta.focus(); if (m) ta.selectionStart = ta.selectionEnd = m.index + m[0].length;
+      agendar();
+    }));
+    const rng = $("#mad", T);
+    if (rng) {
+      rng.oninput = () => { st.adesao = +rng.value; rng.classList.remove("vazio"); $("#madv", T).textContent = rng.value + "%"; agendar(); };
+      $("#madl", T).onclick = () => { st.adesao = null; rng.classList.add("vazio"); $("#madv", T).textContent = "—"; agendar(); };
+    }
+    T.querySelectorAll("[data-tipo]").forEach(b => (b.onclick = async () => { if (b.dataset.tipo === r.tipo) return; r.tipo = b.dataset.tipo; if (nota) await salvar(); desenhar(); }));
+    $("#mcd", T).onchange = async e => { st.data = e.target.value || hoje(); if (nota) await salvar(); desenhar(); };
+    T.querySelectorAll("[data-acao]").forEach(b => (b.onclick = async () => {
+      if (timer || !nota) { if (!vazio()) await salvar(); }
+      if (b.dataset.acao === "pdf") return reportDialog(p);
+      const c = consultaDoDia(p, st.data);
+      go("avaliacao", { pid: p.id, ...(c ? { cid: c.id } : {}), volta: { id: p.id, tab: "consulta", ...(nota ? { nid: nota.id } : { data: st.data }) } });
+    }));
+    $("#mcf", T).onclick = concluir;
+    if ($("#mcx", T)) $("#mcx", T).onclick = apagar;
+  }
+
+  function concluir() {
+    const falta = roteiroItens(r).filter(i => !r.itens[i.k]?.ok), c = consultaDoDia(p, st.data);
+    const marcar = c && !["realizada", "faltou", "cancelada"].includes(c.status);
+    modal(`<h2>Concluir a consulta?</h2>
+      ${falta.length ? `<p class="muted" style="margin-top:-6px;line-height:1.6">Ficaram sem check:</p><ul class="mc-falta">${falta.map(i => `<li>${i.t}</li>`).join("")}</ul>` : `<p class="muted" style="margin-top:-6px">Todos os tópicos foram abordados. ✓</p>`}
+      ${marcar ? `<label class="mc-chk"><input type="checkbox" id="mcr" checked> Marcar a consulta das ${hm(c.hora) || "—"} como realizada</label>` : ""}
+      <div class="actions"><button class="btn ghost" id="x">Voltar</button><button class="btn accent" id="ok">Concluir</button></div>`, (m, close) => {
+      $("#x", m).onclick = close;
+      $("#ok", m).onclick = async () => {
+        r.concluida = new Date().toISOString();
+        if (marcar && $("#mcr", m).checked) c.status = "realizada";
+        await salvar(); close(); toast("Consulta concluída."); desenhar();
+      };
+    });
+  }
+
+  desenhar();
 }
 
 /* ============================================================
