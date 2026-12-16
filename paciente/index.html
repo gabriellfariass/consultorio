@@ -75,54 +75,57 @@
 [data-t=claro]{--bg:#F2EFE6;--card:#FCFBF7;--card2:#E9E5D7;--tx:#1E2415;--tx2:#3B4230;--tx3:#6B6956;--ln:#D8D3C2;--ac:#4A5230;--acTx:#F2EFE6;--hero:#1E2415;--sh:#2E362022}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
-body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--tx);min-height:100dvh;font-size:16px;line-height:1.4;overscroll-behavior-y:none}
+body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--tx);min-height:100dvh;font-size:15px;line-height:1.4;overscroll-behavior-y:none}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--lima);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-.m{font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--tx3)}
+.m{font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--tx3)}
 .h{font-family:Archivo,Inter,sans-serif;font-weight:800;letter-spacing:-.03em;line-height:1.02;text-transform:lowercase}
 .gf{font:800 26px Archivo,sans-serif;letter-spacing:-.05em}.gf b{color:var(--ac)}
 #app{max-width:520px;margin:0 auto;min-height:100dvh;position:relative}
-.tela{display:none;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 112px)}
+.tela{display:none;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 96px)}
 .tela.on{display:block;animation:ent .3s ease}
 @keyframes ent{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
-.ib{width:48px;height:48px;border-radius:16px;border:1px solid var(--ln);background:var(--card);display:grid;place-items:center;flex:none}
-.ib svg,nav svg,.ico{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.card{background:var(--card);border:1px solid var(--ln);border-radius:24px;padding:16px;margin-bottom:12px}
-.hero{background:var(--hero);color:#F2EFE6;border-radius:26px;padding:18px;margin-bottom:12px}
+.ib{width:42px;height:42px;border-radius:14px;border:1px solid var(--ln);background:var(--card);display:grid;place-items:center;flex:none}
+.ib svg,nav svg,.ico{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:20px;padding:14px;margin-bottom:10px}
+.hero{background:var(--hero);color:#F2EFE6;border-radius:22px;padding:15px;margin-bottom:10px}
 .hero .m{color:var(--areia)}
 .row{display:flex;align-items:center;gap:12px}.sp{flex:1;min-width:0}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;padding:12px 16px;border-radius:16px;border:0;background:var(--ac);color:var(--acTx);font-weight:700;font-size:16px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;padding:10px 14px;border-radius:14px;border:0;background:var(--ac);color:var(--acTx);font-weight:700;font-size:15px}
 .btn.l{background:var(--lima);color:#1E2415}
 .btn.sec{background:var(--card2);color:var(--tx);border:1px solid var(--ln)}
 .btn.zap{background:#25D366;color:#0b2914}
 .btn:disabled{opacity:.5}
-.chip{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:6px 12px;border-radius:99px;background:var(--card2);color:var(--tx2);font-size:14px;font-weight:600;border:1px solid transparent}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:5px 11px;border-radius:99px;background:var(--card2);color:var(--tx2);font-size:13px;font-weight:600;border:1px solid transparent}
 .chip.on{background:var(--ac);color:var(--acTx)}
-.small{font-size:14px;color:var(--tx2)}
-.muted{color:var(--tx3);font-size:14px}
+.small{font-size:13.5px;color:var(--tx2)}
+.muted{color:var(--tx3);font-size:13px}
 /* entrada */
 #entrada{display:none;padding:calc(env(safe-area-inset-top) + 34px) 22px 40px}
 #entrada.on{display:block}
-#entrada .gf{font-size:64px;line-height:.9}
+#entrada .gf{font-size:52px;line-height:.9}
 .campo{margin-top:16px}
 .campo label{display:block;margin-bottom:7px}
-.campo input,textarea{width:100%;min-height:56px;padding:14px 16px;border-radius:16px;border:1.5px solid var(--ln);background:var(--card);font-size:18px;outline:none}
+.campo input,textarea{width:100%;min-height:50px;padding:12px 14px;border-radius:14px;border:1.5px solid var(--ln);background:var(--card);font-size:16px;outline:none}
 .campo input:focus,textarea:focus{border-color:var(--ac)}
 .erro{background:#E58A7222;color:var(--red);border-radius:14px;padding:12px 14px;margin-top:14px;font-size:15px;display:none}
 .erro.on{display:block}
 /* semana */
-.sem{display:flex;gap:6px;margin-bottom:14px}
-.sem div{flex:1;text-align:center;padding:9px 0;border-radius:16px;background:var(--card);border:1px solid var(--ln);color:var(--tx2)}
-.sem div.hj{background:var(--ac);color:var(--acTx);border-color:var(--ac)}
-.sem .d1{font:500 11px 'IBM Plex Mono',monospace;text-transform:uppercase;opacity:.85}
-.sem .d2{font:800 19px Archivo,sans-serif;margin-top:2px}
-.tl{position:relative;padding-left:30px}
-.tl:before{content:"";position:absolute;left:10px;top:14px;bottom:14px;width:2px;background:var(--ln)}
-.tlr{position:relative;margin-bottom:10px}
-.tlr .pt{position:absolute;left:-30px;top:16px;width:22px;height:22px;border-radius:50%;background:var(--bg);border:2px solid var(--tx3);display:grid;place-items:center}
+.sem{display:flex;gap:2px;margin-bottom:12px;background:var(--card);border:1px solid var(--ln);border-radius:18px;padding:5px}
+.sem>div{flex:1;text-align:center;padding:6px 0 9px;border-radius:13px;color:var(--tx3);position:relative}
+.sem>div.hj{background:var(--hero);color:#F2EFE6}
+.sem>div.ps .d2{color:var(--tx3);opacity:.7}
+.sem .d1{font:500 9.5px 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.04em}
+.sem .d2{font:800 16px Archivo,sans-serif;margin-top:2px;color:var(--tx)}
+.sem>div.hj .d1{color:var(--areia)}.sem>div.hj .d2{color:#F2EFE6}
+.sem>div.hj:after{content:"";position:absolute;left:50%;bottom:4px;width:5px;height:5px;border-radius:50%;background:var(--lima);transform:translateX(-50%)}
+.tl{position:relative;padding-left:26px}
+.tl:before{content:"";position:absolute;left:8px;top:14px;bottom:14px;width:2px;background:var(--ln)}
+.tlr{position:relative;margin-bottom:8px}
+.tlr .pt{position:absolute;left:-26px;top:14px;width:18px;height:18px;border-radius:50%;background:var(--bg);border:2px solid var(--tx3);display:grid;place-items:center}
 .tlr.feita .pt{background:var(--ac);border-color:var(--ac)}
 .tlr.feita .pt svg{width:13px;height:13px;stroke:var(--acTx);stroke-width:3;fill:none}
 .tlr.agora .pt{background:var(--lima);border-color:var(--lima);box-shadow:0 0 0 6px #C3CF6A33}
@@ -133,14 +136,14 @@ button{cursor:pointer}
 .refsel::-webkit-scrollbar{display:none}
 .refsel .chip{flex:none}
 .seg{display:flex;background:var(--card2);border-radius:14px;padding:4px;gap:4px}
-.seg button{flex:1;min-height:42px;border:0;border-radius:11px;background:transparent;color:var(--tx2);font-weight:700;font-size:15px}
+.seg button{flex:1;min-height:38px;border:0;border-radius:11px;background:transparent;color:var(--tx2);font-weight:700;font-size:15px}
 .seg button.on{background:var(--ac);color:var(--acTx)}
-.item{display:flex;align-items:center;gap:12px;width:100%;padding:13px 2px;border:0;border-top:1px solid var(--ln);background:none;text-align:left;color:var(--tx);min-height:56px}
+.item{display:flex;align-items:center;gap:10px;width:100%;padding:10px 2px;border:0;border-top:1px solid var(--ln);background:none;text-align:left;color:var(--tx);min-height:48px}
 .item:first-child{border-top:0}
-.item .n{font-weight:600;font-size:16px}
-.item .q{font-size:14.5px;color:var(--tx2);margin-top:2px}
-.item .tr{font-size:13px;color:var(--ac);font-weight:700;white-space:nowrap;background:var(--card2);padding:6px 10px;border-radius:99px}
-.nota{background:var(--card2);border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.5;color:var(--tx2);margin-top:10px}
+.item .n{font-weight:600;font-size:15px}
+.item .q{font-size:13.5px;color:var(--tx2);margin-top:2px}
+.item .tr{font-size:12px;color:var(--ac);font-weight:700;white-space:nowrap;background:var(--card2);padding:6px 10px;border-radius:99px}
+.nota{background:var(--card2);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.5;color:var(--tx2);margin-top:10px}
 .nota b{color:var(--tx)}
 /* folha */
 #veu{position:fixed;inset:0;background:#000a;opacity:0;pointer-events:none;transition:.25s;z-index:40}
@@ -148,22 +151,22 @@ button{cursor:pointer}
 #folha{position:fixed;left:50%;bottom:0;width:100%;max-width:520px;transform:translate(-50%,105%);background:var(--card);border-radius:28px 28px 0 0;padding:10px 20px calc(env(safe-area-inset-bottom) + 24px);z-index:41;transition:transform .3s cubic-bezier(.2,.9,.3,1);max-height:86dvh;overflow-y:auto}
 #folha.on{transform:translate(-50%,0)}
 #folha .pega{width:44px;height:5px;border-radius:9px;background:var(--ln);margin:0 auto 14px}
-.sub{padding:14px 0;border-top:1px solid var(--ln);font-size:16px}
+.sub{padding:11px 0;border-top:1px solid var(--ln);font-size:15px}
 /* gráfico */
 svg text{font-family:'IBM Plex Mono',monospace;font-size:10.5px;fill:var(--tx3)}
 .tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px;scrollbar-width:none}
 .tabs .chip{flex:none;border:1px solid var(--ln);background:var(--card)}
 .tabs .chip.on{background:var(--tx);color:var(--bg)}
-table{width:100%;border-collapse:collapse;font-size:15px}
-td,th{padding:10px 4px;border-top:1px solid var(--ln);text-align:right}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:8px 4px;border-top:1px solid var(--ln);text-align:right}
 th{font-weight:500;color:var(--tx3);border-top:0;font-size:13px}
 td:first-child,th:first-child{text-align:left}
-.v{font:800 32px Archivo,sans-serif;letter-spacing:-.03em}.v small{font:600 14px Inter;color:var(--tx3)}
+.v{font:800 26px Archivo,sans-serif;letter-spacing:-.03em}.v small{font:600 14px Inter;color:var(--tx3)}
 .d{font-weight:700;font-size:14px;color:var(--ac)}
 /* compras */
-.ck{display:flex;align-items:center;gap:12px;width:100%;padding:12px 2px;border:0;border-top:1px solid var(--ln);background:none;text-align:left;color:var(--tx);min-height:56px}
+.ck{display:flex;align-items:center;gap:10px;width:100%;padding:9px 2px;border:0;border-top:1px solid var(--ln);background:none;text-align:left;color:var(--tx);min-height:46px}
 .ck:first-of-type{border-top:0}
-.ck .bx{width:26px;height:26px;border-radius:8px;border:2px solid var(--tx3);flex:none;display:grid;place-items:center}
+.ck .bx{width:22px;height:22px;border-radius:8px;border:2px solid var(--tx3);flex:none;display:grid;place-items:center}
 .ck.ok .bx{background:var(--ac);border-color:var(--ac)}
 .ck.ok .bx svg{width:15px;height:15px;stroke:var(--acTx);stroke-width:3;fill:none}
 .ck.ok .n{text-decoration:line-through;color:var(--tx3)}
@@ -172,13 +175,13 @@ details.card summary{list-style:none;display:flex;align-items:center;justify-con
 details.card summary::-webkit-details-marker{display:none}
 details.card summary:after{content:"+";font:800 24px Archivo;color:var(--ac)}
 details.card[open] summary:after{content:"–"}
-.lista li{margin:10px 0 0 20px;font-size:15px;line-height:1.5;color:var(--tx2)}
-.lin{display:flex;gap:10px;padding:11px 0;border-top:1px solid var(--ln);font-size:15px}
+.lista li{margin:8px 0 0 18px;font-size:14px;line-height:1.5;color:var(--tx2)}
+.lin{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--ln);font-size:14px}
 .lin:first-child{border-top:0}
 /* nav */
-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);width:calc(100% - 24px);max-width:496px;display:none;background:var(--card);border:1px solid var(--ln);border-radius:26px;padding:7px;justify-content:space-around;box-shadow:0 12px 30px var(--sh);z-index:30}
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 10px);width:calc(100% - 20px);max-width:500px;display:none;background:var(--card);border:1px solid var(--ln);border-radius:22px;padding:5px;justify-content:space-around;box-shadow:0 12px 30px var(--sh);z-index:30}
 nav.on{display:flex}
-nav button{flex:1;border:0;background:transparent;color:var(--tx3);display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;border-radius:18px;font-weight:600;font-size:11.5px;min-height:56px}
+nav button{flex:1;min-width:0;letter-spacing:-.01em;border:0;background:transparent;color:var(--tx3);display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-radius:16px;font-weight:600;font-size:10px;min-height:48px}
 nav button.on{color:var(--tx);background:var(--card2)}
 nav button.on svg{stroke:var(--ac)}
 /* onboarding */
@@ -206,7 +209,7 @@ nav button.on svg{stroke:var(--ac)}
 <section id="entrada">
   <div class="gf">gf<b>.</b></div>
   <div class="m" style="margin-top:10px">gabriel farias · nutrição</div>
-  <h1 class="h" style="font-size:40px;margin:30px 0 10px">seu plano,<br>na palma da mão.</h1>
+  <h1 class="h" style="font-size:32px;margin:26px 0 10px">seu plano,<br>na palma da mão.</h1>
   <p class="small" style="font-size:16px">Entre com o seu celular e a sua data de nascimento.</p>
   <form id="fEntrar" autocomplete="on">
     <div class="campo"><label class="m" for="iTel">celular com DDD</label><input id="iTel" name="tel" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(27) 99999-9999" required></div>
@@ -220,14 +223,14 @@ nav button.on svg{stroke:var(--ac)}
 <!-- PAUSADO -->
 <section id="pausado" class="tela" style="padding-top:calc(env(safe-area-inset-top) + 60px)">
   <div class="gf" style="font-size:56px">gf<b>.</b></div>
-  <h1 class="h" style="font-size:36px;margin:28px 0 10px">seu acesso<br>está pausado.</h1>
+  <h1 class="h" style="font-size:28px;margin:28px 0 10px">seu acesso<br>está pausado.</h1>
   <p class="small" style="font-size:16px">Seu plano está congelado no momento. Para voltar a ver a dieta e a evolução, fale com o Gabriel.</p>
   <div style="margin-top:24px;display:grid;gap:10px"><a class="btn zap" id="zapP" target="_blank" rel="noopener">Falar com o Gabriel no WhatsApp</a><button class="btn sec" onclick="sair()">Voltar para a entrada</button></div>
 </section>
 
 <!-- INÍCIO (modelo B) -->
 <section id="inicio" class="tela">
-  <div class="top"><div><div class="m" id="ola">olá</div><div class="h" style="font-size:38px;margin-top:4px">seu dia</div></div><button class="ib" aria-label="Falar com o Gabriel" onclick="zap()"><svg viewBox="0 0 24 24"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.3A8.5 8.5 0 1 1 21 12z"/></svg></button></div>
+  <div class="top"><div><div class="m" id="ola">olá</div><div class="h" style="font-size:28px;margin-top:4px">seu dia</div></div><button class="ib" aria-label="Falar com o Gabriel" onclick="zap()"><svg viewBox="0 0 24 24"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.3A8.5 8.5 0 1 1 21 12z"/></svg></button></div>
   <div class="sem" id="sem" aria-hidden="true"></div>
   <div class="card row" id="progresso"></div>
   <div class="tl" id="tl"></div>
@@ -238,7 +241,7 @@ nav button.on svg{stroke:var(--ac)}
 
 <!-- DIETA -->
 <section id="dieta" class="tela">
-  <div class="top"><h1 class="h" style="font-size:36px">sua dieta</h1><span class="chip" id="dAtual"></span></div>
+  <div class="top"><h1 class="h" style="font-size:28px">sua dieta</h1><span class="chip" id="dAtual"></span></div>
   <div class="refsel" id="refsel" role="tablist"></div>
   <div id="refbox"></div>
   <p class="muted" style="text-align:center;margin-top:6px">Toque num alimento para ver as trocas.</p>
@@ -246,20 +249,20 @@ nav button.on svg{stroke:var(--ac)}
 
 <!-- EVOLUÇÃO -->
 <section id="evol" class="tela">
-  <div class="top"><h1 class="h" style="font-size:36px">evolução</h1><span class="chip" id="eQtd"></span></div>
+  <div class="top"><h1 class="h" style="font-size:28px">evolução</h1><span class="chip" id="eQtd"></span></div>
   <div id="evolBox"></div>
 </section>
 
 <!-- COMPRAS -->
 <section id="compras" class="tela">
-  <div class="top"><h1 class="h" style="font-size:36px">lista de<br>compras</h1><button class="chip" onclick="limparCompras()">Desmarcar</button></div>
+  <div class="top"><h1 class="h" style="font-size:28px">lista de<br>compras</h1><button class="chip" onclick="limparCompras()">Desmarcar</button></div>
   <p class="muted" style="margin:-4px 0 12px">Quantidade aproximada para 7 dias, fazendo metade da semana a opção 1 e metade a opção 2.</p>
   <div id="comprasBox"></div>
 </section>
 
 <!-- ANOTAR -->
 <section id="anotar" class="tela">
-  <div class="top"><h1 class="h" style="font-size:36px">anotações</h1></div>
+  <div class="top"><h1 class="h" style="font-size:28px">anotações</h1></div>
   <div class="card">
     <span class="m" style="display:block;margin-bottom:10px">sobre o quê?</span>
     <div style="display:flex;flex-wrap:wrap;gap:8px" id="tags"></div>
@@ -271,9 +274,16 @@ nav button.on svg{stroke:var(--ac)}
   <div id="notasBox"></div>
 </section>
 
+<!-- RECOMENDAÇÕES -->
+<section id="recom" class="tela">
+  <div class="top"><h1 class="h" style="font-size:28px">recomendações<br>nutricionais</h1></div>
+  <p class="muted" style="margin:-4px 0 14px">Orientações que o Gabriel separou para você.</p>
+  <div id="guiaBox"></div>
+</section>
+
 <!-- MAIS -->
 <section id="mais" class="tela">
-  <div class="top"><h1 class="h" style="font-size:36px">mais</h1></div>
+  <div class="top"><h1 class="h" style="font-size:28px">ajustes</h1></div>
   <button class="btn zap" onclick="zap()" style="margin-bottom:12px">Falar com o Gabriel no WhatsApp</button>
   <div class="card">
     <button class="row" style="width:100%;background:none;border:0;min-height:48px;text-align:left" onclick="tema()"><div class="sp"><div style="font-weight:700">Modo escuro</div><div class="muted">Mais confortável à noite</div></div><span class="sw" id="swTema"></span></button>
@@ -282,8 +292,6 @@ nav button.on svg{stroke:var(--ac)}
     <div style="height:1px;background:var(--ln);margin:8px 0"></div>
     <button class="row" style="width:100%;background:none;border:0;min-height:48px;text-align:left" onclick="ativarAvisos()"><div class="sp"><div style="font-weight:700">Notificações</div><div class="muted" id="stNotif">Água e aviso do retorno</div></div><span class="muted" style="font-size:22px">›</span></button>
   </div>
-  <span class="m" style="display:block;margin:16px 0 8px">guia do seu plano</span>
-  <div id="guiaBox"></div>
   <div style="display:grid;gap:10px;margin-top:6px">
     <button class="btn sec" onclick="abrirGuia(0)">Como instalar o app no celular</button>
     <button class="btn sec" onclick="ir('anotar')">Minhas anotações</button>
@@ -297,7 +305,8 @@ nav button.on svg{stroke:var(--ac)}
   <button data-t="dieta"><svg viewBox="0 0 24 24"><path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-2 0-3 3-3 7h3v11"/></svg>Dieta</button>
   <button data-t="evol"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>Evolução</button>
   <button data-t="compras"><svg viewBox="0 0 24 24"><path d="M4 5h2l2 11h10l2-8H7M9 20h.01M17 20h.01"/></svg>Compras</button>
-  <button data-t="mais"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Mais</button>
+  <button data-t="recom"><svg viewBox="0 0 24 24"><path d="M5 19c0-8 5-14 15-15-1 10-7 15-15 15zM5 19l7-7"/></svg>Dicas</button>
+  <button data-t="mais"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Ajustes</button>
 </nav>
 </div>
 
@@ -395,13 +404,13 @@ function refAtual(){const refs=DADOS.dieta?.refs||[];const m=new Date().getHours
   let i=refs.findIndex((r,ix)=>!f.includes(ix)&&hm(r.hora)+90>=m);return i}
 function homeR(){const nome=(DADOS.nome||'').split(' ')[0];$('#ola').textContent='olá'+(nome?', '+nome.toLowerCase():'');
   const d=new Date(),ini=new Date(d);ini.setDate(d.getDate()-((d.getDay()+6)%7));
-  $('#sem').innerHTML=[...Array(7)].map((_,i)=>{const x=new Date(ini);x.setDate(ini.getDate()+i);return `<div class="${x.toDateString()===d.toDateString()?'hj':''}"><div class="d1">${DS[x.getDay()]}</div><div class="d2">${x.getDate()}</div></div>`}).join('');
+  $('#sem').innerHTML=[...Array(7)].map((_,i)=>{const x=new Date(ini);x.setDate(ini.getDate()+i);return `<div class="${x.toDateString()===d.toDateString()?'hj':x<d?'ps':''}"><div class="d1">${DS[x.getDay()]}</div><div class="d2">${x.getDate()}</div></div>`}).join('');
   const refs=DADOS.dieta?.refs||[],f=feitas(),n=refs.length,k=f.filter(i=>i<n).length,C=119.4;
-  $('#progresso').innerHTML=`<svg width="50" height="50" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="19" fill="none" stroke="var(--card2)" stroke-width="6"/><circle cx="23" cy="23" r="19" fill="none" stroke="var(--ac)" stroke-width="6" stroke-dasharray="${C}" stroke-dashoffset="${n?C*(1-k/n):C}" stroke-linecap="round" transform="rotate(-90 23 23)" style="transition:stroke-dashoffset .5s"/></svg><div class="sp"><div style="font-weight:700;font-size:17px">${k} de ${n} refeições feitas</div><div class="muted">${k===n&&n?'Dia completo. Mandou bem!':'Marque cada refeição quando comer.'}</div></div>`;
+  $('#progresso').innerHTML=`<svg width="40" height="40" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="19" fill="none" stroke="var(--card2)" stroke-width="6"/><circle cx="23" cy="23" r="19" fill="none" stroke="var(--ac)" stroke-width="6" stroke-dasharray="${C}" stroke-dashoffset="${n?C*(1-k/n):C}" stroke-linecap="round" transform="rotate(-90 23 23)" style="transition:stroke-dashoffset .5s"/></svg><div class="sp"><div style="font-weight:700;font-size:15px">${k} de ${n} refeições feitas</div><div class="muted">${k===n&&n?'Dia completo. Mandou bem!':'Marque cada refeição quando comer.'}</div></div>`;
   const ag=refAtual();
   $('#tl').innerHTML=refs.map((r,i)=>{const op=r.ops[0],res=op.itens.slice(0,4).map(x=>x.n.split(' ')[0]).join(', ');const fe=f.includes(i);
-    if(i===ag)return `<div class="tlr agora"><span class="pt"></span><div class="hero" style="margin:0"><div class="row"><span class="m">${esc(r.hora)} · agora</span><span class="sp"></span>${r.ops.length>1?`<span class="chip" style="background:#F2EFE61a;color:#F2EFE6">${r.ops.length} opções</span>`:''}</div><div class="h" style="font-size:30px;margin:8px 0 4px">${esc(r.nome)}</div><div style="color:#C9B896;font-size:15px">${esc(res)}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px"><button class="btn" style="background:#F2EFE61a;color:#F2EFE6" onclick="abrirRef(${i})">Ver refeição</button><button class="btn l" onclick="marcar(${i})">${ck.replace('<svg','<svg class="ico" style="stroke:#1E2415;stroke-width:3"')} Feita</button></div></div></div>`;
-    return `<div class="tlr ${fe?'feita':''}"><span class="pt">${fe?ck:''}</span><button class="card" onclick="${fe?`marcar(${i})`:`abrirRef(${i})`}" aria-label="${esc(r.nome)}${fe?' (feita, toque para desmarcar)':''}"><div class="row"><span class="m">${esc(r.hora)}</span><span style="font-weight:700;font-size:16.5px">${esc(r.nome)}</span></div><div class="small" style="margin-top:3px">${fe?'Feita ✓':esc(res)}</div></button></div>`}).join('');
+    if(i===ag)return `<div class="tlr agora"><span class="pt"></span><div class="hero" style="margin:0"><div class="row"><span class="m">${esc(r.hora)} · agora</span><span class="sp"></span>${r.ops.length>1?`<span class="chip" style="background:#F2EFE61a;color:#F2EFE6">${r.ops.length} opções</span>`:''}</div><div class="h" style="font-size:24px;margin:6px 0 3px">${esc(r.nome)}</div><div style="color:#C9B896;font-size:15px">${esc(res)}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px"><button class="btn" style="background:#F2EFE61a;color:#F2EFE6" onclick="abrirRef(${i})">Ver refeição</button><button class="btn l" onclick="marcar(${i})">${ck.replace('<svg','<svg class="ico" style="stroke:#1E2415;stroke-width:3"')} Feita</button></div></div></div>`;
+    return `<div class="tlr ${fe?'feita':''}"><span class="pt">${fe?ck:''}</span><button class="card" onclick="${fe?`marcar(${i})`:`abrirRef(${i})`}" aria-label="${esc(r.nome)}${fe?' (feita, toque para desmarcar)':''}"><div class="row"><span class="m">${esc(r.hora)}</span><span style="font-weight:700;font-size:15px">${esc(r.nome)}</span></div><div class="small" style="margin-top:3px">${fe?'Feita ✓':esc(res)}</div></button></div>`}).join('');
   // retorno
   const rt=DADOS.retorno;let h='';if(rt){const dias=Math.round((new Date(rt.slice(0,10)+'T12:00')-new Date(hojeISO()+'T12:00'))/864e5);
     if(dias>=0)h=`<div class="card row"><div class="ib" style="background:var(--card2);border:0"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div><div class="sp"><div style="font-weight:700">${dias===0?'Seu retorno é hoje':dias===1?'Seu retorno é amanhã':'Retorno em '+dias+' dias'}</div><div class="muted">${dataBR(rt)}${rt.length>10?' · '+rt.slice(11,16):''}</div></div></div>`}
@@ -415,14 +424,14 @@ function dietaR(){const refs=DADOS.dieta?.refs||[];$('#dAtual').textContent=DADO
   if(REF>=refs.length)REF=0;
   $('#refsel').innerHTML=refs.map((r,i)=>`<button class="chip ${i===REF?'on':''}" role="tab" aria-selected="${i===REF}" onclick="REF=${i};dietaR()">${esc(r.hora)} · ${esc(r.nome)}</button>`).join('');
   const r=refs[REF],oi=Math.min(OPS[REF]||0,r.ops.length-1),o=r.ops[oi];
-  $('#refbox').innerHTML=`<div class="card"><div class="row" style="margin-bottom:8px"><div class="sp"><div class="m">${esc(r.hora)}</div><h2 class="h" style="font-size:30px;margin-top:4px">${esc(r.nome)}</h2></div></div>
+  $('#refbox').innerHTML=`<div class="card"><div class="row" style="margin-bottom:8px"><div class="sp"><div class="m">${esc(r.hora)}</div><h2 class="h" style="font-size:24px;margin-top:3px">${esc(r.nome)}</h2></div></div>
    ${r.ops.length>1?`<div class="seg" style="margin:8px 0 6px">${r.ops.map((_,k)=>`<button class="${k===oi?'on':''}" onclick="OPS[${REF}]=${k};dietaR()">Opção ${k+1}</button>`).join('')}</div>`:''}
    ${o.itens.map((it,ii)=>`<button class="item" onclick="trocas(${REF},${oi},${ii})"><div class="sp"><div class="n">${esc(it.n)}</div><div class="q">${esc(it.q)}</div></div>${it.s&&it.s.length?`<span class="tr">${it.s.length} ${it.s.length>1?'trocas':'troca'}</span>`:''}</button>`).join('')}
    ${(o.notas||[]).map(n=>`<div class="nota"><b>${esc(n.t)}:</b> ${esc(n.x)}</div>`).join('')}</div>
    <button class="btn l" onclick="marcar(${REF});ir('inicio')">${feitas().includes(REF)?'Desmarcar refeição':'Marcar como feita'}</button>`;
   const el=$('#refsel .chip.on');if(el)el.scrollIntoView({inline:'center',block:'nearest'})}
 function trocas(ri,oi,ii){const r=DADOS.dieta.refs[ri],it=r.ops[oi].itens[ii];
-  abre(`<span class="m">${esc(r.nome)} · pode trocar</span><h2 class="h" style="font-size:30px;margin:6px 0 4px">${esc(it.n)}</h2><div class="small" style="margin-bottom:12px">${esc(it.q)}</div>`+
+  abre(`<span class="m">${esc(r.nome)} · pode trocar</span><h2 class="h" style="font-size:24px;margin:6px 0 4px">${esc(it.n)}</h2><div class="small" style="margin-bottom:12px">${esc(it.q)}</div>`+
   (it.s&&it.s.length?`<span class="m">troque por uma destas</span>`+it.s.map(s=>`<div class="sub">${esc(s)}</div>`).join(''):`<div class="nota">Este alimento não tem trocas. Se precisar, fale com o Gabriel.</div>`)+`<button class="btn sec" style="margin-top:16px" onclick="fecha()">Fechar</button>`)}
 
 const MED=[['peso','Peso','kg',-1],['gord','% Gordura','%',-1],['magra','Massa magra','kg',1],['cint','Cintura','cm',-1]];let GI=0;
@@ -456,7 +465,7 @@ function marcadosC(){try{return JSON.parse(localStorage.getItem('gfp-compras')||
 function togC(k){const m=marcadosC(),i=m.indexOf(k);i<0?m.push(k):m.splice(i,1);localStorage.setItem('gfp-compras',JSON.stringify(m));comprasR()}
 function limparCompras(){localStorage.removeItem('gfp-compras');comprasR();toast('Lista desmarcada')}
 function comprasR(){const L=listaCompras(),m=marcadosC();if(!L.length){$('#comprasBox').innerHTML='<div class="card">A lista aparece quando a dieta for publicada.</div>';return}
-  const bloco=(tit,sub,arr)=>arr.length?`<div class="card"><div class="row" style="margin-bottom:4px"><div class="sp"><div class="h" style="font-size:22px">${tit}</div><div class="muted">${sub}</div></div><span class="chip">${arr.filter(x=>m.includes(x.k)).length}/${arr.length}</span></div>${arr.map(x=>`<button class="ck ${m.includes(x.k)?'ok':''}" onclick="togC(${JSON.stringify(x.k).replace(/"/g,'&quot;')})"><span class="bx">${m.includes(x.k)?ck:''}</span><span class="sp"><span class="n" style="font-weight:600">${esc(x.n)}</span></span><span class="small">${esc(x.q)}</span></button>`).join('')}</div>`:'';
+  const bloco=(tit,sub,arr)=>arr.length?`<div class="card"><div class="row" style="margin-bottom:4px"><div class="sp"><div class="h" style="font-size:19px">${tit}</div><div class="muted">${sub}</div></div><span class="chip">${arr.filter(x=>m.includes(x.k)).length}/${arr.length}</span></div>${arr.map(x=>`<button class="ck ${m.includes(x.k)?'ok':''}" onclick="togC(${JSON.stringify(x.k).replace(/"/g,'&quot;')})"><span class="bx">${m.includes(x.k)?ck:''}</span><span class="sp"><span class="n" style="font-weight:600">${esc(x.n)}</span></span><span class="small">${esc(x.q)}</span></button>`).join('')}</div>`:'';
   $('#comprasBox').innerHTML=bloco('no mercado','Supermercado, feira e açougue',L.filter(x=>!x.net))+bloco('pela internet','Costuma sair mais em conta comprar online',L.filter(x=>x.net))}
 
 /* ---------- anotações ---------- */
@@ -482,7 +491,7 @@ function guiaR(){const G=DADOS.guia||{};const sec=[];
   if(G.alcool?.length)sec.push(['álcool',`<p class="small" style="margin-top:10px">${esc(G.alcool_intro||'')}</p><ul class="lista">${G.alcool.map(a=>`<li><b style="color:var(--tx)">${esc(a[0])}:</b> ${esc(a[1])}</li>`).join('')}</ul>${G.dose?`<div class="nota">${esc(G.dose)}</div>`:''}`]);
   if(G.marcas?.length)sec.push(['marcas indicadas',G.marcas.map(m=>`<div class="lin" style="display:block"><b>${esc(m[0])}</b><div class="small" style="margin-top:3px">${esc(m[1])}</div></div>`).join('')]);
   (G.extras||[]).forEach(e=>sec.push([e.t,`<p class="small" style="margin-top:10px;white-space:pre-line">${esc(e.x)}</p>`]));
-  $('#guiaBox').innerHTML=sec.map(s=>`<details class="card"><summary><span class="h" style="font-size:21px">${esc(s[0])}</span></summary>${s[1]}</details>`).join('')||'<p class="muted">Nenhuma orientação publicada ainda.</p>'}
+  $('#guiaBox').innerHTML=sec.map(s=>`<details class="card"><summary><span class="h" style="font-size:18px">${esc(s[0])}</span></summary>${s[1]}</details>`).join('')||'<div class="card">Nenhuma recomendação publicada ainda.</div>'}
 
 /* ---------- instalação guiada ---------- */
 const ua=navigator.userAgent,IOS=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),ANDROID=/Android/.test(ua);
@@ -494,12 +503,12 @@ function abrirGuia(p){const g=$('#guia');g.classList.add('on');const IOS=GIOS;
   const pas=IOS?[['Abra no Safari','Este passo a passo funciona no Safari, o navegador azul do iPhone.'],['Toque em Compartilhar',`O botão ${'<span class="kbd">'+shareIco+'</span>'} fica na barra de baixo (ou em cima, no iPad).`],['Adicionar à Tela de Início','Role a lista para baixo e toque em <span class="kbd">Adicionar à Tela de Início</span>.'],['Confirme em Adicionar','Pronto: o ícone gf. aparece na sua tela, como um aplicativo.']]
    :[['Abra no Chrome','Use o Google Chrome do seu celular.'],['Toque nos 3 pontinhos','O menu <span class="kbd">⋮</span> fica no canto de cima, à direita.'],['Instalar app','Toque em <span class="kbd">Instalar app</span> ou <span class="kbd">Adicionar à tela inicial</span>.'],['Confirme','Pronto: o ícone gf. aparece junto dos seus aplicativos.']];
   const telasG=[
-   `<div class="gf" style="font-size:48px">gf<b>.</b></div><h1 class="h" style="font-size:36px;margin:22px 0 10px">deixe o app na<br>sua tela inicial</h1><p class="small" style="font-size:16px">Assim você abre a dieta com um toque, como qualquer aplicativo. Leva 20 segundos.</p>
+   `<div class="gf" style="font-size:48px">gf<b>.</b></div><h1 class="h" style="font-size:28px;margin:22px 0 10px">deixe o app na<br>sua tela inicial</h1><p class="small" style="font-size:16px">Assim você abre a dieta com um toque, como qualquer aplicativo. Leva 20 segundos.</p>
     <div class="row" style="margin:18px 0 6px;gap:8px"><button class="chip ${IOS?'on':''}" onclick="IOSG(true)">iPhone</button><button class="chip ${!IOS?'on':''}" onclick="IOSG(false)">Android</button></div>
     <div class="card" style="margin-top:10px">${pas.map((x,i)=>`<div class="passo" style="${i?'':'border-top:0'}"><span class="nn">${i+1}</span><div><b>${x[0]}</b><span>${x[1]}</span></div></div>`).join('')}</div>
     ${PROMPT&&!IOS?'<button class="btn" onclick="instalar()" style="margin-bottom:10px">Instalar agora</button>':''}
     ${INSTALADO()?'<div class="nota" style="margin-bottom:10px">✓ O app já está instalado neste celular.</div>':''}`,
-   `<div class="gf" style="font-size:48px">gf<b>.</b></div><h1 class="h" style="font-size:36px;margin:22px 0 10px">lembretes<br>no celular</h1><p class="small" style="font-size:16px">Eu te aviso para beber água de 2 em 2 horas, das 8h às 20h, e quando faltar 7 e 2 dias para o seu retorno.</p>
+   `<div class="gf" style="font-size:48px">gf<b>.</b></div><h1 class="h" style="font-size:28px;margin:22px 0 10px">lembretes<br>no celular</h1><p class="small" style="font-size:16px">Eu te aviso para beber água de 2 em 2 horas, das 8h às 20h, e quando faltar 7 e 2 dias para o seu retorno.</p>
     ${IOS&&!INSTALADO()?'<div class="nota">No iPhone, os lembretes só funcionam depois de instalar o app na tela inicial (passo anterior). Depois, abra pelo ícone e ative aqui em Mais › Notificações.</div>':''}
     <div style="display:grid;gap:10px;margin-top:18px"><button class="btn" onclick="ativarAvisos()">Ativar lembretes</button></div>`];
   g.innerHTML=telasG[p]+`<div class="dots">${telasG.map((_,i)=>`<i class="${i===p?'on':''}"></i>`).join('')}</div><div style="display:grid;gap:10px">${p<telasG.length-1?`<button class="btn sec" onclick="abrirGuia(${p+1})">Próximo</button>`:''}<button class="btn sec" onclick="fechaGuia()">${p<telasG.length-1?'Pular':'Começar'}</button></div>`;g.scrollTop=0}
