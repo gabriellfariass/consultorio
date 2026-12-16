@@ -1419,7 +1419,7 @@ const VIEWS = {
       const q = $("#q", el).value.trim().toLowerCase();
       const ps = State.patients.filter(p => p.nome.toLowerCase().includes(q));
       $("#list", el).innerHTML = ps.length ? `<table class="t"><tr><th>Nome</th><th>Idade</th><th>Plano</th><th>Próxima consulta</th><th>Última avaliação</th></tr>
-        ${ps.map(p => { const l = lastEval(p), px = proxima(p); return `<tr class="click" data-id="${p.id}"><td>${quem(p)}</td><td>${ageAt(p.nascimento) ?? "—"}</td><td>${chipPlano(p)}</td><td>${px ? `${fmtDate(px.data)} <span class="muted">${hm(px.hora)}</span>` : '<span class="muted">—</span>'}</td><td>${l ? fmtDate(l.data) : '<span class="chip warn">sem avaliação</span>'}</td></tr>`; }).join("")}</table>`
+        ${ps.map(p => { const l = lastEval(p), px = proxima(p); return `<tr class="click" data-id="${p.id}"><td>${quem(p)}</td><td>${ageAt(p.nascimento) ?? "—"}</td><td>${chipPlano(p)}${chipModalidade(p)}</td><td>${px ? `${fmtDate(px.data)} <span class="muted">${hm(px.hora)}</span>` : '<span class="muted">—</span>'}</td><td>${l ? fmtDate(l.data) : '<span class="chip warn">sem avaliação</span>'}</td></tr>`; }).join("")}</table>`
         : `<div class="empty">${State.patients.length ? "Ninguém encontrado." : "Nenhum paciente cadastrado ainda."}</div>`;
       el.querySelectorAll("tr[data-id]").forEach(r => (r.onclick = () => go("paciente", r.dataset.id)));
     };
@@ -2185,7 +2185,7 @@ function cartoesConsulta(p) {
     <div class="card cc tilt fade" style="animation-delay:60ms"><div class="head"><span class="label">Última consulta</span><span class="ic" style="--c:#A68CFF">${icon("check")}</span></div>${cons(ul)}
       <div class="cc-a">${ul ? `<small class="muted">${(d => d === 0 ? "hoje" : d === 1 ? "há 1 dia" : `há ${d} dias`)(diffDays(ul.data, hoje()))}</small>` : ""}</div></div>
     <div class="card cc tilt fade" style="animation-delay:120ms"><div class="head"><span class="label">Plano</span><span class="ic" style="--c:#C6F36B">${icon("lista")}</span></div>
-      ${i ? `<b>${chipPlano(p)}</b><small>${i.vence ? `${i.vence < hoje() ? "venceu" : "vence"} em ${fmtDate(i.vence)}` : "sem vencimento"}${i.valor ? ` · ${brl(+i.valor)} por consulta` : ""}</small>` : '<b class="muted">Sem plano</b><small>Cadastre na aba Plano</small>'}
+      ${i ? `<b>${chipPlano(p)}${chipModalidade(p)}</b><small>${i.vence ? `${i.vence < hoje() ? "venceu" : "vence"} em ${fmtDate(i.vence)}` : "sem vencimento"}${i.valor ? ` · ${brl(+i.valor)} por consulta` : ""}</small>` : '<b class="muted">Sem plano</b><small>Cadastre na aba Plano</small>'}
       ${i?.progresso != null ? `<div class="pbar"><span style="width:${i.progresso * 100}%"></span></div>` : ""}</div>
     ${cartaoCadastro(p)}</div><div class="grid g2 pac-extra">${cartaoTarefasPaciente(p)}${cartaoUltimaNota(p)}</div>`;
 }
@@ -2221,12 +2221,13 @@ function abaPlano(T, p) {
         <div class="field"><span class="label">Tipo</span><select id="pt">${Object.entries(PLANOS).map(([k, [l]]) => `<option value="${k}" ${pl.tipo === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
         <div class="field"><span class="label">Início</span><input type="date" id="pi" value="${pl.inicio || ""}">${pl.inicio ? "" : '<small class="muted" style="display:block;margin-top:4px">Preencha para o app calcular o vencimento.</small>'}</div>
         <div class="field"><span class="label">Valor por consulta (R$)</span><input class="num" id="pv" inputmode="decimal" value="${pl.valor ?? ""}"></div>
+        <div class="field"><span class="label">Atendimento</span><div class="seg" id="pm">${Object.entries(MODALIDADES).map(([k, l]) => `<button type="button" data-m="${k}" class="${(pl.modalidade || "presencial") === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
       </div>
       <div class="field"><span class="label">Observações do plano</span><input id="po" value="${esc(pl.obs)}"></div>
       <div class="actions" style="justify-content:flex-start"><button class="btn accent" id="ps">${p.plano ? "Salvar alterações" : "Cadastrar plano"}</button>
         ${i?.vence ? `<button class="btn ghost" id="pr">Renovar (novo ciclo a partir de ${i.vence < hoje() ? "hoje" : fmtDate(i.vence)})</button>` : ""}</div></div>
     <div class="card"><h3>Situação</h3>
-      ${i ? `<div style="margin-bottom:12px">${chipPlano(p)}</div>
+      ${i ? `<div style="margin-bottom:12px">${chipPlano(p)}${chipModalidade(p)}</div>
         ${i.vence ? `<div class="mini" style="margin-bottom:10px"><span class="label">Vencimento</span><b style="font-size:22px">${fmtDate(i.vence)}</b><small class="muted">${i.dias >= 0 ? `faltam ${i.dias} dias` : `venceu há ${-i.dias} dias`}${(pl.congelamentos || []).length ? " · já inclui os dias congelados" : ""}</small></div><div class="pbar" style="margin-bottom:16px"><span style="width:${i.progresso * 100}%"></span></div>` : ""}
         <div class="seg wrap" id="pst">${Object.entries(PLANO_ST).map(([k, [l]]) => `<button data-st="${k}" class="${pl.status === k ? "on" : ""}">${l}</button>`).join("")}</div>
         <p class="muted" style="font-size:12.5px;line-height:1.5;margin:12px 0 0"><b>Suspenso:</b> parado por falta de pagamento, o vencimento continua correndo.<br><b>Congelado:</b> pausa combinada, o vencimento é empurrado pelos dias parados.${cong ? `<br>Congelado desde ${fmtDate(cong.inicio)}.` : ""}</p>`
@@ -2235,9 +2236,10 @@ function abaPlano(T, p) {
   ${(p.planosAnteriores || []).length ? `<div class="card" style="margin-top:16px"><h3>Planos anteriores</h3><table class="t"><tr><th>Tipo</th><th>Início</th><th>Vencimento</th><th class="r">Valor</th></tr>${p.planosAnteriores.slice().reverse().map(x => `<tr><td>${PLANOS[x.tipo]?.[0]}</td><td>${fmtDate(x.inicio)}</td><td>${fmtDate(x.vence)}</td><td class="r">${brl(+x.valor || 0)}</td></tr>`).join("")}</table></div>` : ""}`;
   const salvar = async msg => { await Store.savePatient(p); toast(msg); go("paciente", { id: p.id, tab: "plano" }); };
   $("#ps", T).onclick = () => {
-    p.plano = { ...pl, tipo: $("#pt", T).value, inicio: $("#pi", T).value || "", valor: num($("#pv", T).value) ?? 0, obs: $("#po", T).value.trim(), status: pl.status || "ativo", congelamentos: pl.congelamentos || [] };
+    p.plano = { ...pl, modalidade: $("#pm .on", T)?.dataset.m || "presencial", tipo: $("#pt", T).value, inicio: $("#pi", T).value || "", valor: num($("#pv", T).value) ?? 0, obs: $("#po", T).value.trim(), status: pl.status || "ativo", congelamentos: pl.congelamentos || [] };
     salvar("Plano salvo.");
   };
+  T.querySelectorAll("#pm button").forEach(b => (b.onclick = () => { T.querySelectorAll("#pm button").forEach(x => x.classList.toggle("on", x === b)); }));
   const pr = $("#pr", T); if (pr) pr.onclick = () => {
     const ini = i.vence < hoje() ? hoje() : i.vence;
     if (!confirm(`Renovar o plano ${i.nome.toLowerCase()}? O novo ciclo começa em ${fmtDate(ini)}.`)) return;
@@ -2273,6 +2275,10 @@ function abaFinanceiro(T, p) {
   }));
   const cob = $("#cob", T); if (cob) cob.onclick = () => abrirWhats("cobranca", p, pend[0], "cobranca:" + pend[0].id);
 }
+
+/* atendimento do plano: presencial ou online */
+const MODALIDADES = { presencial: "Presencial", online: "Online" };
+const chipModalidade = p => p.plano?.modalidade ? ` <span class="chip info">${MODALIDADES[p.plano.modalidade] || ""}</span>` : "";
 
 /* ============================================================
    AGENDA: semana em grade + consulta (marcar, editar, status, pagamento)
