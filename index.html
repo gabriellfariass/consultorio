@@ -737,6 +737,7 @@ body.mod-aberto{overflow:hidden}
 .nm-fd{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--amber);color:#fff;font-size:10.5px;font-weight:800;margin-left:6px;vertical-align:1px;cursor:help}
 .nm-fdt{color:var(--amber)}
 .cp-av{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.cp-av:empty{display:none}
+.btn.ghost.danger-t{color:var(--red)}.btn.ghost.danger-t:hover{border-color:var(--red)}
 /* ===== v17 · comum às 3 opções: monograma gf. e marca discreta ===== */
 .gfc{position:absolute;inset:0;border-radius:50%;background:var(--gf-bg,#2E3620);display:grid;place-items:center;backface-visibility:visible;box-shadow:inset 0 0 0 1px rgba(242,239,230,.1)}
 .gfc b{font-family:var(--sans);font-weight:800;color:#F2EFE6;font-size:calc(var(--s,84px)*.4);letter-spacing:-.06em;line-height:1;transform:translate(-4%,-5%)}
@@ -1682,7 +1683,7 @@ function patientForm(p = null) {
 /* ---------- excluir paciente (fica uma cópia trancada em _excluidos) ---------- */
 function excluirPaciente(p) {
   modal(`<h2>Excluir ${esc(p.nome)}?</h2>
-    <p class="muted" style="line-height:1.6">O paciente some da lista, junto com avaliações, consultas e pagamentos dele. Por segurança, uma cópia trancada fica guardada na pasta <b>_excluidos</b>, dentro da sua pasta de dados.</p>
+    <p class="muted" style="line-height:1.6">O paciente some da lista, junto com avaliações, consultas e pagamentos dele. Por segurança, uma cópia trancada fica guardada na pasta <b>_excluidos</b>, dentro da sua pasta de dados.${p.app?.pid ? " O acesso dele ao app também é apagado." : ""}</p>
     <div class="field"><span class="label">Para confirmar, digite EXCLUIR</span><input id="cf" autocomplete="off"></div>
     <div class="err" id="err"></div>
     <div class="actions"><button class="btn ghost" id="x">Cancelar</button><button class="btn danger" id="ok">Excluir</button></div>`, (m, close) => {
@@ -1690,6 +1691,7 @@ function excluirPaciente(p) {
     $("#ok", m).onclick = async () => {
       if ($("#cf", m).value.trim().toUpperCase() !== "EXCLUIR") return ($("#err", m).textContent = "Digite EXCLUIR para confirmar.");
       $("#ok", m).disabled = true;
+      if (p.app?.pid) { try { await appRemover(p); } catch (e) { console.warn("app", e); } }
       try { await Store.deletePatient(p); } catch (e) { console.error(e); $("#ok", m).disabled = false; return ($("#err", m).textContent = "Não consegui excluir. Tente de novo."); }
       State.patients = State.patients.filter(x => x.id !== p.id);
       close(); toast(`${p.nome} foi excluído.`); go("pacientes");
@@ -1948,11 +1950,12 @@ VIEWS.paciente = el => {
   const grupo = GRUPO[tab] || "geral";
   const tabs = [["geral", "Visão geral"], ["consulta", "Consulta"], ["avaliacoes", "Avaliações"], ["plano", "Plano e pagamentos"]];
   el.innerHTML = `<div class="toolbar"><div class="tabs">${tabs.map(([k, l]) => `<button data-g="${k}" class="${k === grupo ? "on" : ""}">${l}</button>`).join("")}</div><div style="flex:1"></div>
-    <button class="btn ghost" id="ed">Cadastro</button>${lista.length ? '<button class="btn ghost" id="pdf">Relatório PDF</button>' : ""}<button class="btn accent" id="nv">${icon("mais")} Nova avaliação</button></div>
+    <button class="btn ghost danger-t" id="exc" title="Excluir paciente">Excluir</button><button class="btn ghost" id="ed">Cadastro</button>${lista.length ? '<button class="btn ghost" id="pdf">Relatório PDF</button>' : ""}<button class="btn accent" id="nv">${icon("mais")} Nova avaliação</button></div>
     ${grupo === "consulta" ? `<div class="seg subt"><button data-t="consulta" class="${tab === "consulta" ? "on" : ""}">${icon("check")} Roteiro da consulta</button><button data-t="notas" class="${tab === "notas" ? "on" : ""}">${icon("nota")} Anotações</button></div>` : ""}<div id="tab"></div>`;
   el.querySelectorAll("[data-g]").forEach(b => (b.onclick = () => go("paciente", { id: p.id, tab: b.dataset.g })));
   el.querySelectorAll(".subt [data-t]").forEach(b => (b.onclick = () => go("paciente", { id: p.id, tab: b.dataset.t })));
   $("#ed", el).onclick = () => patientForm(p);
+  $("#exc", el).onclick = () => excluirPaciente(p);
   $("#nv", el).onclick = () => go("avaliacao", { pid: p.id });
   if ($("#pdf", el)) $("#pdf", el).onclick = () => reportDialog(p);
   const T = $("#tab", el);
