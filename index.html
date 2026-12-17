@@ -3328,7 +3328,7 @@ function cartaoApp(p) {
   return `<div class="card fade ap" id="apC"><div class="card-h"><h3>App do paciente</h3>${ok ? `<span class="chip ${a.ativo === false ? "bad" : "ok"}">${a.ativo === false ? "acesso bloqueado" : "acesso liberado"}</span>` : '<span class="chip">não publicado</span>'}</div>
     <div class="ap-g">
       <div><span class="label">Dieta</span><b>${a.dieta ? `${a.dieta.refs.length} refeições · ${fmtDate(a.dieta.em)}` : '<span class="muted">nenhuma importada</span>'}</b><small>${a.dieta?.arquivo ? esc(a.dieta.arquivo) : "PDF exportado do Nutrio"}</small>
-        <div class="cc-a"><button class="btn ghost sm" id="apImp">${icon("mais")} ${a.dieta ? "Trocar dieta" : "Importar PDF do Nutrio"}</button>${a.dieta ? '<button class="btn ghost sm" id="apVer">Ver</button>' : ""}</div></div>
+        <div class="cc-a"><button class="btn ghost sm" id="apImp">${icon("mais")} ${a.dieta ? "Trocar dieta" : "Importar PDF do Nutrio"}</button>${a.dieta ? '<button class="btn ghost sm" id="apVer">Ver</button><button class="btn ghost sm danger-t" id="apDel">Excluir dieta</button>' : ""}</div></div>
       <div><span class="label">Recado para o paciente</span><textarea class="ta" id="apRec" rows="3" placeholder="Ex.: Mandou bem nessa reta! Foco em bater a proteína do lanche.">${esc(a.recado || "")}</textarea></div>
       <div><span class="label">Publicação</span><b>${ok ? `publicado em ${fmtDate(a.publicadoEm.slice(0, 10))}` : '<span class="muted">ainda não publicado</span>'}</b>
         <small>${falta.length ? `falta ${falta.join(" e ")} no cadastro (é o login do paciente)` : !nuvem ? "ligue a nuvem em Sincronização para publicar" : "login do paciente: celular + data de nascimento"}</small>
@@ -3343,6 +3343,16 @@ function ligarCartaoApp(T, p) {
   const volta = () => go("paciente", { id: p.id, tab: "plano" });
   $("#apImp", C_).onclick = () => importarNutrio(p, volta);
   const ver = $("#apVer", C_); if (ver) ver.onclick = () => modal(`<h2>Dieta de ${esc(primeiroNome(p.nome))}</h2><div class="ap-prev">${previaDieta(p.app.dieta.refs)}</div><div class="actions"><button class="btn ghost" id="x">Fechar</button></div>`, (m, close) => ($("#x", m).onclick = close));
+  const del = $("#apDel", C_); if (del) del.onclick = () => modal(`<h2>Excluir a dieta de ${esc(primeiroNome(p.nome))}?</h2><p class="muted" style="line-height:1.6">A dieta importada (${esc(p.app.dieta.arquivo || "PDF do Nutrio")}) sai da Central${p.app.pid ? " e do app do paciente na hora" : ""}. O resto (recado, dicas, evolução) continua.</p><div class="err" id="err"></div>
+    <div class="actions"><button class="btn ghost" id="x">Cancelar</button><button class="btn danger" id="ok">Excluir dieta</button></div>`, (m, close) => {
+    $("#x", m).onclick = close;
+    $("#ok", m).onclick = async () => {
+      $("#ok", m).disabled = true; delete p.app.dieta;
+      try { if (p.app.pid) await appPublicar(p); else await Store.savePatient(p); }
+      catch (e) { await Store.savePatient(p); close(); return toast("Dieta excluída aqui, mas não consegui atualizar o app: " + (e.message || e) + ". Clique em Atualizar no app depois."); }
+      close(); toast("Dieta excluída."); volta();
+    };
+  });
   let tR; $("#apRec", C_).oninput = e => { clearTimeout(tR); tR = setTimeout(async () => { const a = p.app ||= {}; a.recado = e.target.value.trim(); a.recadoEm = hoje(); await Store.savePatient(p); }, 700); };
   C_.querySelectorAll("[data-sec]").forEach(ck => (ck.onchange = async () => { (p.app ||= {}).secoes = [...C_.querySelectorAll("[data-sec]:checked")].map(x => x.dataset.sec); await Store.savePatient(p); toast("Dicas salvas. Clique em Publicar/Atualizar para mandar ao app."); }));
   $("#apPub", C_).onclick = async e => {
