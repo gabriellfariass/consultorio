@@ -3303,7 +3303,7 @@ async function verModelo() {
      (x = item.transform[4], y = item.transform[5], altura = item.height, texto = item.str), ignorando textos vazios.
    Saída: {refs:[{hora,nome,ops:[{itens:[{n,q,s:[]}],notas:[{t,x}]}]}], avisos:[...] }
    Uso no navegador (pdf.js):
-     const doc = await pdfjsLib.getDocument({data}).promise, paginas = [];
+     const doc = await pdfjsLib.getDocument({data,isEvalSupported:false}).promise, paginas = [];
      for (let i=1;i<=doc.numPages;i++){ const tc = await (await doc.getPage(i)).getTextContent();
        paginas.push(tc.items.filter(t=>t.str.trim()).map(t=>[t.transform[4],t.transform[5],t.height,t.str])); }
      const dieta = lerNutrio(paginas);
@@ -3353,7 +3353,51 @@ function lerNutrio(paginas){
   refs.sort((a,b)=>a.hora.localeCompare(b.hora));
   return {refs,avisos};
 }
-if(typeof module!=='undefined')module.exports={lerNutrio};
+
+/* Leitor do PDF próprio do Gabriel (modelo "Plano Alimentar · <paciente>", gerado pela padronização de dieta).
+   Mesma entrada e saída de lerNutrio. */
+function lerFarias(paginas){
+  const avisos=[],refs=[];let ref=null,op=null,modo=null,alvo=null,subTxt='',nota=null;
+  const fix=t=>t.replace(/\s+/g,' ').replace(/ ([.,;:!?)])/g,'$1').replace(/\( /g,'(').trim();
+  const titulo=t=>{t=t.toLowerCase();return t.charAt(0).toUpperCase()+t.slice(1)};
+  const fechaSub=()=>{if(!alvo||!op)return;const lista=subTxt.split('•').map(fix).filter(Boolean);
+    const it=op.itens.find(i=>i.n.toLowerCase()===alvo.toLowerCase())||op.itens.find(i=>i.n.toLowerCase().startsWith(alvo.toLowerCase().slice(0,12)));
+    if(it)it.s.push(...lista);else avisos.push('Trocas sem alimento: '+alvo);alvo=null;subTxt=''};
+  const fechaNota=()=>{if(nota&&op&&nota.x.trim())op.notas.push({t:nota.t,x:fix(nota.x)});nota=null};
+  paginas.forEach(itens=>{
+    const m=new Map();
+    for(const[x,y,h,s]of itens){const k=Math.round(y);let a=m.get(k)||m.get(k-1)||m.get(k+1);if(!a){a=[];m.set(k,a)}a.push({x,h,s})}
+    const linhas=[...m.entries()].sort((a,b)=>b[0]-a[0]).map(([y,a])=>{a.sort((p,q)=>p.x-q.x);return {y,a,h:Math.round(Math.max(...a.map(z=>z.h))),x:a[0].x,txt:fix(a.map(z=>z.s).join(' '))}});
+    for(const l of linhas){
+      if(l.y>785||l.y<40)continue; // cabeçalho e rodapé da página
+      if(l.h>=25){fechaSub();fechaNota();ref=null;op=null;modo=null;continue} // título de seção (orientações, resumo)
+      const hm=l.a[0].s.trim().match(/^(\d{1,2}):(\d{2})$/);
+      if(hm&&l.h>=13&&l.a.length>=2&&/[A-ZÁÉÍÓÚÇ]/.test(l.a[1].s)&&l.a[1].s===l.a[1].s.toUpperCase()){
+        fechaSub();fechaNota();const hora=hm[1].padStart(2,'0')+':'+hm[2],nome=titulo(l.a[1].s.trim());
+        const on=(l.a.slice(2).map(z=>z.s).join(' ').match(/op[çc][ãa]o\s*(\d+)/i)||[])[1];const n=on?+on:1;
+        ref=refs.find(r=>r.hora===hora&&r.nome===nome);if(!ref){ref={hora,nome,ops:[]};refs.push(ref)}
+        op={itens:[],notas:[]};ref.ops[n-1]=op;modo='itens';continue}
+      if(!op)continue;
+      if(/^SUBSTITUI[ÇC][ÕO]ES$/i.test(l.txt)){modo='sub';continue}
+      if(l.h<=8&&l.txt===l.txt.toUpperCase()&&/[A-ZÁÉÍÓÚÇ]/.test(l.txt)){fechaSub();fechaNota();modo='nota';nota={t:l.txt.toLowerCase(),x:''};continue}
+      if(modo==='itens'){const n=fix(l.a.filter(z=>z.x<250).map(z=>z.s).join(' ')),q=fix(l.a.filter(z=>z.x>=250).map(z=>z.s).join(' '));
+        if(n)op.itens.push({n,q,s:[]});else if(op.itens.length&&q)op.itens[op.itens.length-1].q+=' '+q}
+      else if(modo==='sub'){const esq=l.a.filter(z=>z.x<250);if(esq.length){fechaSub();alvo=fix(esq.map(z=>z.s).join(' '))}
+        subTxt+=' '+l.a.filter(z=>z.x>=250).map(z=>z.s).join(' ')}
+      else if(modo==='nota'&&nota)nota.x+=' '+l.txt;
+    }
+  });
+  fechaSub();fechaNota();
+  refs.forEach(r=>{r.ops=r.ops.filter(Boolean)});refs.sort((a,b)=>a.hora.localeCompare(b.hora));
+  return {refs,avisos};
+}
+/* Detecta o modelo do PDF e usa o leitor certo. Use esta na Central. */
+function lerDieta(paginas){
+  const r1=lerNutrio(paginas);if(r1.refs.length)return Object.assign(r1,{modelo:'nutrio'});
+  const r2=lerFarias(paginas);if(r2.refs.length)return Object.assign(r2,{modelo:'farias'});
+  return {refs:[],avisos:['Não reconheci este PDF como plano alimentar (Nutrio ou modelo Gabriel Farias).'],modelo:null};
+}
+if(typeof module!=='undefined')module.exports={lerNutrio,lerFarias,lerDieta};
 
 /* ============================================================
    APP DO PACIENTE (v17): importar dieta do Nutrio, publicar,
@@ -3499,12 +3543,12 @@ async function appNotas(p) {
 }
 async function appRemover(p) { if (p.app?.pid && appPodeNuvem()) await FB.remove(appRef(p.app.pid)); delete p.app; await Store.savePatient(p); }
 
-/* lê o PDF do Nutrio no próprio aparelho */
+/* lê o PDF da dieta (Nutrio ou modelo Farias) no próprio aparelho */
 async function lerPdfNutrio(file) {
   const pdfjs = await carregarPdfjs();
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise, paginas = [];
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise, paginas = [];
   for (let i = 1; i <= doc.numPages; i++) { const tc = await (await doc.getPage(i)).getTextContent(); paginas.push(tc.items.filter(t => t.str.trim()).map(t => [t.transform[4], t.transform[5], t.height, t.str])); }
-  return lerNutrio(paginas);
+  return lerDieta(paginas);
 }
 function previaDieta(refs) {
   return refs.map(r => `<div class="ap-ref"><b>${esc(r.hora)} · ${esc(r.nome)}</b>${r.ops.map((o, i) => `<div class="ap-op"><span class="label">opção ${i + 1}</span>${o.itens.map(it => `<div>${esc(it.n)} <span class="muted">${esc(it.q)}</span>${it.s.length ? ` <small class="muted">· ${it.s.length} troca(s)</small>` : ""}</div>`).join("")}${o.notas.length ? `<small class="muted">${o.notas.length} observação(ões)</small>` : ""}</div>`).join("")}</div>`).join("");
@@ -3514,7 +3558,7 @@ function importarNutrio(p, depois) {
   inp.onchange = async () => {
     const f = inp.files[0]; if (!f) return;
     let r; try { toast("Lendo o PDF…"); r = await lerPdfNutrio(f); } catch (e) { return toast("Não consegui ler este PDF: " + (e.message || e)); }
-    if (!r.refs.length) return toast("Não achei refeições neste PDF. Ele é o plano alimentar exportado do Nutrio?");
+    if (!r.refs.length) return toast(r.avisos?.[0] || "Não achei refeições neste PDF. Ele é o plano exportado do Nutrio ou o seu PDF de dieta padronizado?");
     modal(`<h2>Dieta lida do PDF</h2><p class="muted" style="margin-top:-6px">${esc(f.name)} · ${r.refs.length} refeições. Confira antes de salvar.</p>
       ${r.avisos.length ? `<div class="note warn"><b>Atenção:</b><ul>${r.avisos.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>` : ""}
       <div class="ap-prev">${previaDieta(r.refs)}</div>
@@ -3530,8 +3574,8 @@ function cartaoApp(p) {
   const falta = [!appTel(p.telefone) && "celular", !p.nascimento && "data de nascimento"].filter(Boolean);
   return `<div class="card fade ap" id="apC"><div class="card-h"><h3>App do paciente</h3>${ok ? `<span class="chip ${a.ativo === false ? "bad" : "ok"}">${a.ativo === false ? "acesso bloqueado" : "acesso liberado"}</span>` : '<span class="chip">não publicado</span>'}</div>
     <div class="ap-g">
-      <div><span class="label">Dieta</span><b>${a.dieta ? `${a.dieta.refs.length} refeições · ${fmtDate(a.dieta.em)}` : '<span class="muted">nenhuma importada</span>'}</b><small>${a.dieta?.arquivo ? esc(a.dieta.arquivo) : "PDF exportado do Nutrio"}</small>
-        <div class="cc-a"><button class="btn ghost sm" id="apImp">${icon("mais")} ${a.dieta ? "Trocar dieta" : "Importar PDF do Nutrio"}</button>${a.dieta ? '<button class="btn ghost sm" id="apVer">Ver</button><button class="btn ghost sm danger-t" id="apDel">Excluir dieta</button>' : ""}</div></div>
+      <div><span class="label">Dieta</span><b>${a.dieta ? `${a.dieta.refs.length} refeições · ${fmtDate(a.dieta.em)}` : '<span class="muted">nenhuma importada</span>'}</b><small>${a.dieta?.arquivo ? esc(a.dieta.arquivo) : "PDF do Nutrio ou o seu PDF padronizado"}</small>
+        <div class="cc-a"><button class="btn ghost sm" id="apImp">${icon("mais")} ${a.dieta ? "Trocar dieta" : "Importar PDF da dieta"}</button>${a.dieta ? '<button class="btn ghost sm" id="apVer">Ver</button><button class="btn ghost sm danger-t" id="apDel">Excluir dieta</button>' : ""}</div></div>
       <div><span class="label">Recado para o paciente</span><textarea class="ta" id="apRec" rows="3" placeholder="Ex.: Mandou bem nessa reta! Foco em bater a proteína do lanche.">${esc(a.recado || "")}</textarea></div>
       <div><span class="label">Publicação</span><b>${ok ? `publicado em ${fmtDate(a.publicadoEm.slice(0, 10))}` : '<span class="muted">ainda não publicado</span>'}</b>
         <small>${falta.length ? `falta ${falta.join(" e ")} no cadastro (é o login do paciente)` : !nuvem ? "ligue a nuvem em Sincronização para publicar" : "login do paciente: celular + data de nascimento"}</small>
