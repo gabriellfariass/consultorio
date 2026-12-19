@@ -3397,7 +3397,7 @@ const ALCOOL_V2 = [["Antes", "faça uma refeição completa, com proteína. Nunc
 const alcoolNovo = g => g && JSON.stringify(g.alcool) === JSON.stringify(ALCOOL_V2) ? { ...g, alcool: GUIA_PADRAO.alcool } : g;
 const guiaAtual = () => { const g = alcoolNovo(State.config?.guiaApp); if (!g) return GUIA_PADRAO;
   // álcool reorganizado: quem ainda tinha o texto antigo sem mudanças recebe o novo
-  if (g.alcool_intro === ALCOOL_V1.intro && JSON.stringify(g.alcool) === JSON.stringify(ALCOOL_V1.alcool)) return { ...g, alcool_intro: GUIA_PADRAO.alcool_intro, alcool: GUIA_PADRAO.alcool };
+  if (JSON.stringify(g.alcool) === JSON.stringify(ALCOOL_V1.alcool)) return { ...g, alcool: GUIA_PADRAO.alcool, ...(g.alcool_intro === ALCOOL_V1.intro ? { alcool_intro: GUIA_PADRAO.alcool_intro } : {}) };
   return g; };
 const guiaDe = p => ({ ...GUIA_PADRAO, ...guiaAtual(), ...(alcoolNovo(p?.app?.guia) || {}) });
 const GUIA_ED = [
