@@ -854,8 +854,12 @@ FIREBASE: `))}restoreState_(){this.tryAuth(),this.tryAppCheck();for(let e of thi
    "cerveja zero álcool ou light; destilado (vodka, gin, cachaça) com água com gás, tônica zero ou refrigerante zero e limão; vinho seco. Evite drinks doces, com leite condensado, xarope ou suco adoçado."
   ],
   [
-   "Marcas",
-   "zero álcool: Heineken 0.0, Brahma 0.0, Budweiser Zero, Corona Cero · light: Michelob Ultra, Amstel Ultra · para misturar: Schweppes Tônica Zero, Coca-Cola Zero, Guaraná Antarctica Zero"
+   "Cervejas",
+   "Stella Artois Pure Gold: 1 lata (350 ml) · Império Ultra: 1 lata (350 ml) · Amstel Ultra: 1 lata (350 ml) · Michelob Ultra: 1 lata (350 ml)."
+  ],
+  [
+   "Cervejas zero álcool",
+   "Budweiser Zero: 1 lata (350 ml), cerca de 70 kcal · Heineken 0.0: 1 lata (350 ml), cerca de 74 kcal · Estrella Galicia 0,0: 1 lata (350 ml), cerca de 74 kcal · Brahma Zero Álcool: 1 lata (350 ml), cerca de 84 kcal."
   ],
   [
    "Petiscos",
@@ -3389,11 +3393,13 @@ function docesDaDieta(refs, todos) {
 }
 /* v17.3/v17.4: textos das dicas. Padrão no config (guiaApp, sincroniza); cada paciente pode ter os seus (p.app.guia, só os campos que mudam) */
 const ALCOOL_V1 = {"intro": "Não vou proibir: a escolha é sua, e meu papel é te ajudar a fazer a melhor escolha possível. O ideal para a saúde e para o resultado é reduzir: o álcool tem quase o dobro de calorias do açúcar (7 kcal por grama), piora o sono e a recuperação do treino e abre o apetite. Quando for beber:", "alcool": [["Antes", "faça uma refeição completa, com proteína. Nunca beba de estômago vazio."], ["Limite", "decida antes quantas doses vai tomar e conte. Até 2 é o ideal; passar de 4 na mesma ocasião é o que mais pesa."], ["Água", "1 copo de água a cada dose: você bebe mais devagar e acorda melhor."], ["Petiscos", "espetinho, carnes e frango grelhados, peixe, ovo de codorna. Evite frituras, que costumam ser o maior vilão da noite."], ["Dia seguinte", "volte ao plano normalmente e hidrate-se. Nada de pular refeições para compensar."]]};
-const guiaAtual = () => { const g = State.config?.guiaApp; if (!g) return GUIA_PADRAO;
+const ALCOOL_V2 = [["Antes", "faça uma refeição completa, com proteína. Nunca beba de estômago vazio."], ["Quanto", "decida antes quantas doses vai tomar e conte. Até 2 é o ideal; passar de 4 na mesma ocasião é o que mais pesa."], ["Durante", "1 copo de água a cada dose: você bebe mais devagar e acorda melhor."], ["Escolhas mais leves", "cerveja zero álcool ou light; destilado (vodka, gin, cachaça) com água com gás, tônica zero ou refrigerante zero e limão; vinho seco. Evite drinks doces, com leite condensado, xarope ou suco adoçado."], ["Marcas", "zero álcool: Heineken 0.0, Brahma 0.0, Budweiser Zero, Corona Cero · light: Michelob Ultra, Amstel Ultra · para misturar: Schweppes Tônica Zero, Coca-Cola Zero, Guaraná Antarctica Zero"], ["Petiscos", "espetinho, carnes e frango grelhados, peixe, ovo de codorna. Evite frituras, que costumam ser o maior vilão da noite."], ["Dia seguinte", "volte ao plano normalmente e hidrate-se. Nada de pular refeições para compensar."]];
+const alcoolNovo = g => g && JSON.stringify(g.alcool) === JSON.stringify(ALCOOL_V2) ? { ...g, alcool: GUIA_PADRAO.alcool } : g;
+const guiaAtual = () => { const g = alcoolNovo(State.config?.guiaApp); if (!g) return GUIA_PADRAO;
   // álcool reorganizado: quem ainda tinha o texto antigo sem mudanças recebe o novo
   if (g.alcool_intro === ALCOOL_V1.intro && JSON.stringify(g.alcool) === JSON.stringify(ALCOOL_V1.alcool)) return { ...g, alcool_intro: GUIA_PADRAO.alcool_intro, alcool: GUIA_PADRAO.alcool };
   return g; };
-const guiaDe = p => ({ ...GUIA_PADRAO, ...guiaAtual(), ...(p?.app?.guia || {}) });
+const guiaDe = p => ({ ...GUIA_PADRAO, ...guiaAtual(), ...(alcoolNovo(p?.app?.guia) || {}) });
 const GUIA_ED = [
   ["doces", "Doce diário", "pares", "Um doce por linha: nome e quantidade separados por dois-pontos. Ex.: Trento: 1 unidade. No app só aparecem os doces que estão na dieta do paciente (se nenhum estiver, aparecem todos)."],
   ["fora", "Refeições fora de casa", "linhas", "Uma dica por linha."],
