@@ -21,12 +21,14 @@ const hReal=arg('hora')?+arg('hora'):agora.getUTCHours();
 // O GitHub costuma atrasar o agendamento em 1 h ou mais: um disparo das 8h que roda às 9h ainda conta como 8h.
 const hora=hReal%2===1?hReal-1:hReal;const hoje=agora.toISOString().slice(0,10);
 const AGUA=['Hora da água 💧','Bora um copo de água? 💧','Lembrete: beba água agora 💧','Já bebeu água nas últimas horas? 💧'];
+// só envia para serviços de notificação conhecidos (Google/Chrome, Apple, Mozilla, Microsoft)
+const PUSH_OK=/^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)\//;
 const pac=(await api('pac'))||{};let env=0,rem=0;const log=[];
 for(const[pid,p]of Object.entries(pac)){if(!p||p.ativo!==true||!p.push)continue;const msgs=[];
   if(hora>=8&&hora<=20&&hora%2===0&&p.agua!==false)msgs.push({titulo:AGUA[(hora/2)%AGUA.length|0],texto:'Seu corpo agradece. Toque para ver sua próxima refeição.',tag:'agua'});
   if(hora===8&&p.retorno){const d=Math.round((Date.parse(p.retorno+'T12:00:00Z')-Date.parse(hoje+'T12:00:00Z'))/864e5);const dt=p.retorno.slice(8,10)+'/'+p.retorno.slice(5,7);
     if(d===7||d===2)msgs.push({titulo:`Faltam ${d} dias para o seu retorno`,texto:`Sua consulta é em ${dt}. Anote no app como foi a semana para o Gabriel.`,tag:'retorno'})}
-  for(const m of msgs)for(const[k,s]of Object.entries(p.push)){log.push(`${pid.slice(0,6)}… ${m.tag}`);if(DRY){env++;continue}
+  for(const m of msgs)for(const[k,s]of Object.entries(p.push)){if(!PUSH_OK.test(s?.endpoint||''))continue;log.push(`${pid.slice(0,6)}… ${m.tag}`);if(DRY){env++;continue}
     try{await webpush.sendNotification({endpoint:s.endpoint,keys:s.keys},JSON.stringify(m),{TTL:3600});env++}
     catch(e){if(e.statusCode===404||e.statusCode===410){await api(`pac/${pid}/push/${k}`,{method:'DELETE'});rem++}else console.error('falha',e.statusCode||e.message)}}}
 console.log(`hora ${hReal}h (vale ${hora}h) · enviados ${env} · inscrições vencidas removidas ${rem}`);if(DRY)console.log(log.join('\n'));
