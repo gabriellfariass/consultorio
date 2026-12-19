@@ -17,7 +17,9 @@ const VPUB=b64u(ec.getPublicKey()),VPRIV=b64u(ec.getPrivateKey());
 if((await api('config/vapid'))!==VPUB&&!DRY)await api('config/vapid',{method:'PUT',body:JSON.stringify(VPUB)});
 webpush.setVapidDetails('https://gabriellfariass.github.io/consultorio/paciente/',VPUB,VPRIV);
 const agora=new Date(Date.now()-3*3600e3);// Brasília (UTC-3)
-const hora=arg('hora')?+arg('hora'):agora.getUTCHours();const hoje=agora.toISOString().slice(0,10);
+const hReal=arg('hora')?+arg('hora'):agora.getUTCHours();
+// O GitHub costuma atrasar o agendamento em 1 h ou mais: um disparo das 8h que roda às 9h ainda conta como 8h.
+const hora=hReal%2===1?hReal-1:hReal;const hoje=agora.toISOString().slice(0,10);
 const AGUA=['Hora da água 💧','Bora um copo de água? 💧','Lembrete: beba água agora 💧','Já bebeu água nas últimas horas? 💧'];
 const pac=(await api('pac'))||{};let env=0,rem=0;const log=[];
 for(const[pid,p]of Object.entries(pac)){if(!p||p.ativo!==true||!p.push)continue;const msgs=[];
@@ -27,4 +29,4 @@ for(const[pid,p]of Object.entries(pac)){if(!p||p.ativo!==true||!p.push)continue;
   for(const m of msgs)for(const[k,s]of Object.entries(p.push)){log.push(`${pid.slice(0,6)}… ${m.tag}`);if(DRY){env++;continue}
     try{await webpush.sendNotification({endpoint:s.endpoint,keys:s.keys},JSON.stringify(m),{TTL:3600});env++}
     catch(e){if(e.statusCode===404||e.statusCode===410){await api(`pac/${pid}/push/${k}`,{method:'DELETE'});rem++}else console.error('falha',e.statusCode||e.message)}}}
-console.log(`hora ${hora}h · enviados ${env} · inscrições vencidas removidas ${rem}`);if(DRY)console.log(log.join('\n'));
+console.log(`hora ${hReal}h (vale ${hora}h) · enviados ${env} · inscrições vencidas removidas ${rem}`);if(DRY)console.log(log.join('\n'));
