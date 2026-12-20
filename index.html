@@ -687,6 +687,7 @@ body.mod-aberto{overflow:hidden}
 .pres-n{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;cursor:pointer;color:var(--text);text-align:left;width:100%}
 .pres-n span:not(.chip){flex:1;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pres-n svg{width:15px;height:15px;color:var(--muted)}
 /* home */
+#hQuadro{margin-bottom:16px}.qd-g{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px}.qd-h{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:4px 0 6px;border-bottom:1px solid var(--line)}.qd-g .who.line{padding:9px 6px}.badge.zero{opacity:.45}@media (max-width:900px){.qd-g{grid-template-columns:1fr}#hQuadro h3 .muted{display:none}}
 .hk{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:16px}
 .hk-c{cursor:pointer;padding:18px 22px}
 .hk-c b{display:block;font-size:40px;font-weight:800;letter-spacing:-.04em;line-height:1;margin:12px 0 6px}
@@ -2842,6 +2843,29 @@ function atendidosMes(ym) {
   return { ativos: ativos.length, at: at.length, marc: marc.length, sem: ativos.length - at.length - marc.length, pct: ativos.length ? Math.round((at.length / ativos.length) * 100) : 0 };
 }
 
+/* Quadro do mês: ativos que ainda não consultaram no mês (com ou sem consulta marcada) */
+function quadroMes(ym, H = hoje()) {
+  const ativos = State.patients.filter(p => p.plano?.status === "ativo");
+  const sem = [], marc = [];
+  for (const p of ativos) {
+    const cs = p.consultas || [];
+    if (cs.some(c => c.data.startsWith(ym) && atendida(c))) continue;
+    const prox = cs.filter(c => c.data.startsWith(ym) && !passou(c) && !["cancelada", "faltou"].includes(c.status)).sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora))[0];
+    const ult = cs.filter(atendida).sort((a, b) => (b.data + b.hora).localeCompare(a.data + a.hora))[0];
+    const falhou = cs.filter(c => c.data.startsWith(ym) && passou(c) && ["cancelada", "faltou"].includes(c.status)).sort((a, b) => b.data.localeCompare(a.data))[0];
+    (prox ? marc : sem).push({ p, prox, ult, falhou, dias: ult ? diffDays(ult.data, H) : null });
+  }
+  sem.sort((a, b) => (b.dias ?? 1e9) - (a.dias ?? 1e9) || a.p.nome.localeCompare(b.p.nome));
+  marc.sort((a, b) => (a.prox.data + a.prox.hora).localeCompare(b.prox.data + b.prox.hora));
+  return { ativos: ativos.length, sem, marc };
+}
+function linhaQuadro(x) {
+  const ult = x.ult ? `última consulta ${fmtDate(x.ult.data)} (há ${x.dias} dia${x.dias === 1 ? "" : "s"})` : "ainda não consultou";
+  const fal = x.falhou ? ` · ${x.falhou.status === "faltou" ? "faltou" : "cancelou"} em ${x.falhou.data.slice(8)}/${x.falhou.data.slice(5, 7)}` : "";
+  return `<div class="who line click-row" data-qp="${x.p.id}">${avatar(x.p)}<div style="flex:1;min-width:0"><b>${nomeTag(x.p)}</b><small>${x.prox ? `marcada ${diaExtenso(x.prox.data)} às ${hm(x.prox.hora)}` : ult}${fal}</small></div>
+    ${x.prox ? `<span class="chip ${x.prox.status === "confirmada" ? "ok" : ""}">${CONS_ST[x.prox.status]?.[0] || ""}</span>` : `<button class="btn ghost sm" data-qm="${x.p.id}" title="Marcar consulta">${icon("mais")} Marcar</button>`}</div>`;
+}
+
 VIEWS.home = el => {
   const H = hoje(), agora = new Date(), ymAtual = H.slice(0, 7), P = C();
   $(".top").style.display = "none";
@@ -2863,6 +2887,7 @@ VIEWS.home = el => {
   const evals = State.patients.flatMap(p => (p.avaliacoes || []).map(a => ({ a, p }))).sort((x, y) => y.a.data.localeCompare(x.a.data)).slice(0, 4);
   const tAb = (State.tarefas || []).filter(t => !t.feita).sort(ordemTarefas);
   const tHoje = tAb.filter(t => ["atrasada", "hoje"].includes(estadoTarefa(t)));
+  const qd = quadroMes(ymAtual, H), mesNome = mesLongo(ymAtual).split(" ")[0];
   const am = atendidosMes(ymAtual), amAnt = atendidosMes(addMonths(ymAtual + "-15", -1).slice(0, 7));
   const dataLonga = `${["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"][agora.getDay()]}, ${agora.getDate()} de ${mesLongo(ymAtual).split(" ")[0]}`;
   const frase = doDia.length ? `Você tem <b>${doDia.length} atendimento${doDia.length > 1 ? "s" : ""}</b> hoje${prox ? `, o próximo às <b>${hm(prox.hora)}</b> com <b>${esc(primeiroNome(prox.p.nome))}</b>` : ", todos já passaram"}.` : "Nenhum atendimento marcado para hoje.";
@@ -2901,6 +2926,12 @@ VIEWS.home = el => {
       <div class="card hk-c" id="hTarV"><span class="label">Tarefas a fazer</span><b data-count="${tAb.length}">${tAb.length}</b><small>${tHoje.length ? `${tHoje.length} para hoje ou atrasada${tHoje.length > 1 ? "s" : ""}` : "nada para hoje"}</small></div>
     </div>
 
+    <div class="card fade" id="hQuadro"><div class="card-h"><h3>Quadro de ${mesNome} <span class="muted">· ativos que ainda não consultaram no mês</span></h3><span class="chip ${qd.sem.length ? "warn" : "ok"}">${qd.sem.length + qd.marc.length} de ${qd.ativos}</span></div>
+      ${qd.ativos ? (qd.sem.length + qd.marc.length ? `<div class="qd-g">
+        <div><div class="qd-h"><span class="label">Sem consulta marcada</span><span class="badge ${qd.sem.length ? "" : "zero"}">${qd.sem.length}</span></div>${qd.sem.length ? qd.sem.map(linhaQuadro).join("") : '<div class="empty" style="padding:18px 10px">Todos têm horário ✓</div>'}</div>
+        <div><div class="qd-h"><span class="label">Marcada, ainda vai consultar</span><span class="badge ${qd.marc.length ? "" : "zero"}">${qd.marc.length}</span></div>${qd.marc.length ? qd.marc.map(linhaQuadro).join("") : '<div class="empty" style="padding:18px 10px">Nenhuma consulta pendente no mês.</div>'}</div>
+      </div>` : `<div class="empty" style="padding:22px 10px">Todos os ativos já consultaram em ${mesNome} ✓</div>`) : '<div class="empty" style="padding:22px 10px">Nenhum paciente com plano ativo.</div>'}</div>
+
     <div class="h-grid2">
       <div class="card fade"><div class="card-h"><h3>Agenda de hoje <span class="muted">(${doDia.length})</span></h3><button class="btn ghost sm" id="hAg2">Agenda ${icon("seta")}</button></div>
         <div class="hoje-cards">${doDia.map(c => `<div class="hc ${c === prox ? "next" : ""} ${passou(c) ? "past" : ""}" data-p="${c.p.id}" data-c="${c.id}">
@@ -2936,7 +2967,9 @@ VIEWS.home = el => {
   $("#hTar", el).onclick = $("#hTar2", el).onclick = () => tarefaForm();
   $("#hTarV", el).onclick = $("#hTarV2", el).onclick = () => go("tarefas");
   $("#hAg", el).onclick = $("#hAg2", el).onclick = $("#hAg3", el).onclick = () => go("agenda");
-  $("#hFin", el).onclick = () => go("pacientes");
+  $("#hFin", el).onclick = () => $("#hQuadro", el).scrollIntoView({ behavior: "smooth", block: "start" });
+  el.querySelectorAll("[data-qm]").forEach(b => (b.onclick = e => { e.stopPropagation(); consultaForm({ data: H }, State.patients.find(x => x.id === b.dataset.qm)); }));
+  el.querySelectorAll("[data-qp]").forEach(r => (r.onclick = e => { if (!e.target.closest("button")) go("paciente", r.dataset.qp); }));
   el.querySelectorAll("[data-cfw]").forEach(b => (b.onclick = () => { const c = consAmanha[+b.dataset.cfw]; abrirWhats("confirmacao", c.p, c, "confirmacao:" + c.id); setTimeout(renderShell, 400); }));
   el.querySelectorAll("[data-cfok]").forEach(b => (b.onclick = async () => { const c = consAmanha[+b.dataset.cfok]; c.p.consultas.find(x => x.id === c.id).status = "confirmada"; await Store.savePatient(c.p); toast("Consulta confirmada."); renderShell(); }));
   el.querySelectorAll("[data-sem]").forEach(b => (b.onclick = () => { const p = State.patients.find(x => x.id === b.dataset.sem); abrirWhats(tipoSem, p, null, semKey); setTimeout(renderShell, 400); }));
