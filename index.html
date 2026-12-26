@@ -3372,7 +3372,7 @@ function lerNutrio(paginas){
   for(const l of linhas){if(rodape(l))continue;const mm=l.txt.match(cab);
     if(mm&&l.h>=9){fechaOp();const hora=mm[1].padStart(5,'0'),nome=mm[2].trim(),n=mm[3]?+mm[3]:1;
       ref=refs.find(r=>r.hora===hora&&r.nome.toLowerCase()===nome.toLowerCase());if(!ref){ref={hora,nome,ops:[]};refs.push(ref)}
-      op={itens:[],notas:[],_rows:[]};ref.ops[n-1]=op;modo='itens';continue}
+      op=ref.ops[n-1]||(ref.ops[n-1]={itens:[],notas:[]});op._rows=[];modo='itens';continue}
     if(!ref)continue; // título e nome do paciente
     if(/^Substitutos para /i.test(l.txt)){fechaItens();fechaSub();subAlvo=l.txt.replace(/^Substitutos para /i,'').trim();modo='sub';continue}
     if(/^Observa[çc][ãa]o:?$/i.test(l.txt)){fechaItens();fechaSub();modo='obs';continue}
