@@ -3370,9 +3370,9 @@ function lerNutrio(paginas){
     op._rows=[]};
   const fechaOp=()=>{fechaItens();fechaSub();fechaObs();if(op)delete op._rows};
   for(const l of linhas){if(rodape(l))continue;const mm=l.txt.match(cab);
-    if(mm&&l.h>=9){fechaOp();const hora=mm[1].padStart(5,'0'),nome=mm[2].trim(),n=mm[3]?+mm[3]:1;
+    if(mm&&l.h>=9){fechaOp();const hora=mm[1].padStart(5,'0'),n=mm[3]?+mm[3]:1,pr=mm[2].trim().match(/^(.+?)\s*\((.+)\)$/),nome=pr?pr[1]:mm[2].trim(),rot=pr?pr[2]:'';
       ref=refs.find(r=>r.hora===hora&&r.nome.toLowerCase()===nome.toLowerCase());if(!ref){ref={hora,nome,ops:[]};refs.push(ref)}
-      op=ref.ops[n-1]||(ref.ops[n-1]={itens:[],notas:[]});op._rows=[];modo='itens';continue}
+      op=ref.ops[n-1]||(ref.ops[n-1]={itens:[],notas:[]});if(rot)op.nome=rot;op._rows=[];modo='itens';continue}
     if(!ref)continue; // título e nome do paciente
     if(/^Substitutos para /i.test(l.txt)){fechaItens();fechaSub();subAlvo=l.txt.replace(/^Substitutos para /i,'').trim();modo='sub';continue}
     if(/^Observa[çc][ãa]o:?$/i.test(l.txt)){fechaItens();fechaSub();modo='obs';continue}
@@ -3584,7 +3584,7 @@ async function lerPdfNutrio(file) {
   return lerDieta(paginas);
 }
 function previaDieta(refs) {
-  return refs.map(r => `<div class="ap-ref"><b>${esc(r.hora)} · ${esc(r.nome)}</b>${r.ops.map((o, i) => `<div class="ap-op"><span class="label">opção ${i + 1}</span>${o.itens.map(it => `<div>${esc(it.n)} <span class="muted">${esc(it.q)}</span>${it.s.length ? ` <small class="muted">· ${it.s.length} troca(s)</small>` : ""}</div>`).join("")}${o.notas.length ? `<small class="muted">${o.notas.length} observação(ões)</small>` : ""}</div>`).join("")}</div>`).join("");
+  return refs.map(r => `<div class="ap-ref"><b>${esc(r.hora)} · ${esc(r.nome)}</b>${r.ops.map((o, i) => `<div class="ap-op"><span class="label">opção ${i + 1}${o.nome ? " · " + esc(o.nome) : ""}</span>${o.itens.map(it => `<div>${esc(it.n)} <span class="muted">${esc(it.q)}</span>${it.s.length ? ` <small class="muted">· ${it.s.length} troca(s)</small>` : ""}</div>`).join("")}${o.notas.length ? `<small class="muted">${o.notas.length} observação(ões)</small>` : ""}</div>`).join("")}</div>`).join("");
 }
 function importarNutrio(p, depois) {
   const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/pdf";
