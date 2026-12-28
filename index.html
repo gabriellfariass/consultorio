@@ -1613,7 +1613,7 @@ const VIEWS = {
         <div class="field"><span class="label">Retorno sugerido (dias depois)</span><input class="num" id="cfRt" value="${State.config.retornoDias ?? 30}"></div></div></div>
       <div class="card" style="margin-top:16px"><h3>Mensagens de WhatsApp</h3>
         <p class="muted" style="margin-top:-6px;font-size:13px">Use as palavras entre chaves para o app preencher sozinho: {nome}, {saudacao} (bom dia/boa tarde/boa noite), {dia}, {hora}, {tipo}, {valor}, {plano}, {vencimento}.</p>
-        ${Object.keys(MSG_PADRAO).map(k => `<div class="field"><span class="label">${MSG_NOMES[k]}</span><textarea class="ta" rows="2" data-msgk="${k}">${esc(State.config.msgs?.[k] || MSG_PADRAO[k])}</textarea></div>`).join("")}
+        ${[Object.keys(MSG_PADRAO).filter(k => !CICLOS.semanal.includes(k) && !CICLOS.marcar.includes(k)), CICLOS.semanal, CICLOS.marcar].map((ks, g) => { const h = ks.map(k => `<div class="field"><span class="label">${MSG_NOMES[k]}</span><textarea class="ta" rows="2" data-msgk="${k}">${esc(State.config.msgs?.[k] || MSG_PADRAO[k])}</textarea></div>`).join(""); return g ? `<details style="margin-bottom:14px"><summary style="cursor:pointer;font-weight:700;margin-bottom:10px">Quarta-feira: ${g === 1 ? "como está a dieta" : "chamar para marcar"} (${ks.length} textos)</summary>${h}</details>` : h; }).join("")}
         <div class="actions" style="justify-content:flex-start"><button class="btn accent" id="cfS">Salvar configurações</button><button class="btn ghost" id="cfR">Voltar mensagens ao padrão</button></div></div>`;
     $("#cfS", el).onclick = async () => {
       const n = id => Math.round(num($(id, el).value) ?? 0), c = State.config;
@@ -2318,9 +2318,29 @@ const MSG_PADRAO = {
   semanal: "Fala {nome}, {saudacao}! Passando pra saber como estão a dieta e os treinos essa semana. Tá enfrentando alguma dificuldade? Fala p mim",
   semanal2: "E aí {nome}, {saudacao}! Como foi a semana com a alimentação? Conseguiu seguir o plano nos dias mais corridos? Se algo tá pegando, me conta que a gente ajusta",
   semanal3: "Fala {nome}, {saudacao}! Metade da semana já foi, como estão as refeições e os treinos? Tem alguma refeição difícil de encaixar na rotina? Me fala que eu te ajudo",
+  semanal4: "Oi {nome}, {saudacao}! Tá conseguindo fazer todas as refeições do plano ou tem alguma que sempre acaba ficando pra trás?",
+  semanal5: "{nome}, {saudacao}! Ficou alguma dúvida no plano essa semana? Troca de alimento, quantidade, horário, pode mandar aqui",
+  semanal6: "Fala {nome}! Como tá a fome ao longo do dia? Tá ficando satisfeito com as refeições ou tem algum horário mais complicado?",
+  semanal7: "E aí {nome}, tudo certo? Me conta uma coisa que deu certo na dieta essa semana e uma que foi mais difícil",
+  semanal8: "Oi {nome}, {saudacao}! Tá enjoando de alguma refeição? Se quiser variar, fala p mim que a gente vê uma troca",
+  semanal9: "Fala {nome}, {saudacao}! O fim de semana tá chegando. Tem algum evento ou saída? Se quiser, a gente já combina como encaixar",
+  semanal10: "{nome}, {saudacao}! De 0 a 10, quanto você acha que conseguiu seguir o plano esses dias? Sem julgamento, é só pra eu saber como ajudar",
+  semanal11: "Oi {nome}! Como estão o sono, a disposição e o intestino essa semana? Notou alguma diferença com a alimentação?",
+  semanal12: "Fala {nome}, {saudacao}! Tem algo no plano que não tá combinando com a sua rotina? Se precisar de ajuste, me avisa",
+  marcar: "Fala {nome}, {saudacao}! Vi aqui que a gente ainda não tem consulta marcada. Qual dia e horário ficam melhores pra você?",
+  marcar2: "Oi {nome}, {saudacao}! Bora marcar a nossa consulta pra ver como você tá evoluindo e ajustar o que precisar? Me fala um dia bom pra você",
+  marcar3: "E aí {nome}, tudo certo? Tô organizando a minha agenda e queria deixar o seu horário garantido. Prefere manhã, tarde ou noite?",
+  marcar4: "{nome}, {saudacao}! Como estão as coisas com a dieta? Seria bom a gente marcar a consulta pra acompanhar de perto. Como tá a sua semana?",
+  marcar5: "Fala {nome}! Senti falta da sua consulta na agenda. Aconteceu alguma coisa ou foi só a correria? Se quiser, já vejo um horário p você",
+  marcar6: "Oi {nome}, {saudacao}! Passando pra gente combinar a sua consulta. Me manda dois horários que funcionam e eu encaixo",
   aniversario: "Fala {nome}, {saudacao}! Feliz aniversário! Muita saúde e muitas conquistas, conta comigo nessa caminhada",
 };
-const MSG_NOMES = { confirmacao: "Confirmação", lembrete: "Lembrete", plano: "Plano vencendo", cobranca: "Cobrança", acompanhamento: "Acompanhamento", aniversario: "Aniversário", semanal: "Mensagem de quarta · semana 1", semanal2: "Mensagem de quarta · semana 2", semanal3: "Mensagem de quarta · semana 3" };
+const MSG_NOMES = { confirmacao: "Confirmação", lembrete: "Lembrete", plano: "Plano vencendo", cobranca: "Cobrança", acompanhamento: "Acompanhamento", aniversario: "Aniversário", };
+/* quarta-feira: dois ciclos de textos. "semanal" = como está a dieta; "marcar" = chamar para agendar */
+const CICLOS = { semanal: Object.keys(MSG_PADRAO).filter(k => k.startsWith("semanal")), marcar: Object.keys(MSG_PADRAO).filter(k => k.startsWith("marcar")) };
+CICLOS.semanal.forEach((k, i) => (MSG_NOMES[k] = `Como está a dieta · texto ${i + 1}`));
+CICLOS.marcar.forEach((k, i) => (MSG_NOMES[k] = `Chamar para marcar · texto ${i + 1}`));
+const DIAS_COBRAR = 25; // consultou há menos que isso: ainda não chama para marcar, mesmo que o mês tenha virado
 const saudacao = () => { const h = new Date().getHours(); return h < 12 ? "bom dia" : h < 18 ? "boa tarde" : "boa noite"; };
 function diaExtenso(iso) { const d = dt(iso); return `${["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"][d.getDay()]}, ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`; }
 function quandoTxt(iso) { const d = diffDays(hoje(), iso); return d === 0 ? "hoje" : d === 1 ? "amanhã" : (dt(iso).getDay() === 0 || dt(iso).getDay() === 6 ? "no " : "na ") + diaExtenso(iso).replace("sábado", "sábado").replace(/^(segunda|terça|quarta|quinta|sexta)/, "$1-feira"); }
@@ -2338,6 +2358,59 @@ function abrirWhats(tipo, p, c, chave) {
   if (f) window.open(`https://wa.me/${f}?text=${encodeURIComponent(txt)}`, "_blank");
   else { navigator.clipboard?.writeText(txt); toast("Paciente sem WhatsApp no cadastro: texto copiado."); }
   if (chave) { (p.msgs ||= {})[chave] = hoje(); Store.savePatient(p); }
+}
+/* fila de quarta: ativos; sem consulta no mês, sem horário marcado e sem consulta recente = chamar para marcar */
+function filaQuarta(H = hoje()) {
+  const dow = dt(H).getDay(), data = addDays(H, dow >= 3 && dow <= 5 ? 3 - dow : (3 - dow + 7) % 7), chave = "semanal:" + data;
+  const itens = State.patients.filter(p => p.plano?.status === "ativo").map(p => {
+    const u = ultima(p), prox = proxima(p), dias = u ? diffDays(u.data, H) : null;
+    const grupo = prox || (u && (u.data.slice(0, 7) === H.slice(0, 7) || dias < DIAS_COBRAR)) ? "semanal" : "marcar";
+    const info = [u ? `última consulta há ${dias} dia${dias === 1 ? "" : "s"}` : "nenhuma consulta registrada", prox ? `marcada ${diaExtenso(prox.data)}` : "", foneWa(p.telefone) ? "" : "sem WhatsApp no cadastro"].filter(Boolean).join(" · ");
+    return { p, grupo, info, feito: !!p.msgs?.[chave] };
+  }).sort((a, b) => (a.grupo === b.grupo ? a.p.nome.localeCompare(b.p.nome) : a.grupo === "marcar" ? -1 : 1));
+  return { data, chave, itens, falta: itens.filter(x => !x.feito), aberta: dow >= 3 && dow <= 5 };
+}
+/* próximo texto do paciente: segue de onde parou; o primeiro varia de paciente para paciente */
+function textoQuarta(p, grupo) {
+  const n = CICLOS[grupo].length, ult = p.cicloQuarta?.[grupo];
+  return ult != null ? (ult + 1) % n : [...p.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % n;
+}
+async function marcarQuarta(x, chave, i) {
+  (x.p.msgs ||= {})[chave] = hoje(); (x.p.cicloQuarta ||= {})[x.grupo] = i;
+  await Store.savePatient(x.p);
+}
+function abrirFila(pid) {
+  const { chave, falta } = filaQuarta(), total = falta.length; let pos = Math.max(0, falta.findIndex(x => x.p.id === pid)), feitos = 0;
+  if (!total) return;
+  const modo = () => localStorage.getItem("gf-whats") || "web";
+  modal('<div id="fq"></div>', (m, fechar) => {
+    const fq = $("#fq", m);
+    const passo = () => {
+      if (!falta.length) { fq.innerHTML = `<h2>Fila de quarta concluída</h2><p class="sub">${feitos} mensage${feitos === 1 ? "m enviada" : "ns enviadas"}. Quem você pulou continua na lista do Início.</p><div class="actions"><button class="btn accent" id="fqF">Fechar</button></div>`; $("#fqF", fq).onclick = fechar; return; }
+      const x = falta[pos %= falta.length], ks = CICLOS[x.grupo], f = foneWa(x.p.telefone); let i = textoQuarta(x.p, x.grupo);
+      fq.innerHTML = `<div class="row-c" style="justify-content:space-between"><span class="label">Mensagem de quarta · falta${falta.length === 1 ? "" : "m"} ${falta.length} de ${total}</span><span class="chip ${x.grupo === "marcar" ? "warn" : "ok"}">${x.grupo === "marcar" ? "Chamar para marcar" : "Como está a dieta"}</span></div>
+        <div class="pbar"><span style="width:${((total - falta.length) / total) * 100}%"></span></div>
+        <div class="who" style="margin:18px 0 12px">${avatar(x.p)}<div style="flex:1;min-width:0"><b>${esc(x.p.nome)}</b><small>${x.info}</small></div></div>
+        <textarea class="ta" id="fqT" rows="5" spellcheck="true"></textarea>
+        <div class="row-c" style="justify-content:space-between;margin-top:8px"><small class="muted" id="fqN"></small><button class="btn ghost sm" id="fqO">Trocar texto</button></div>
+        ${MOBILE ? "" : `<div class="row-c" style="margin-top:12px"><small class="muted">Abrir no</small><div class="tagc">${[["web", "WhatsApp Web"], ["app", "programa do computador"]].map(([k, l]) => `<button data-fqm="${k}" class="${modo() === k ? "on" : ""}">${l}</button>`).join("")}</div></div>`}
+        <div class="actions" style="margin-top:18px;flex-wrap:wrap"><button class="btn ghost" id="fqP">Pular</button><button class="btn wa" id="fqA">${icon("whats")} ${f ? "Abrir conversa" : "Copiar texto"}</button><button class="btn ghost" id="fqE">${icon("check")} Enviei, próximo</button></div>`;
+      const T = $("#fqT", fq), texto = () => { T.value = montarMsg(ks[i], x.p, null); $("#fqN", fq).textContent = `texto ${i + 1} de ${ks.length} · pode editar`; };
+      texto();
+      $("#fqO", fq).onclick = () => { i = (i + 1) % ks.length; texto(); };
+      fq.querySelectorAll("[data-fqm]").forEach(b => (b.onclick = () => { localStorage.setItem("gf-whats", b.dataset.fqm); fq.querySelectorAll("[data-fqm]").forEach(o => o.classList.toggle("on", o === b)); }));
+      $("#fqP", fq).onclick = () => { if (falta.length === 1) return fechar(); pos++; passo(); };
+      $("#fqA", fq).onclick = () => {
+        const q = `phone=${f}&text=${encodeURIComponent(T.value)}`;
+        if (!f) { navigator.clipboard?.writeText(T.value); toast("Texto copiado."); }
+        else if (MOBILE) window.open(`https://wa.me/${f}?text=${encodeURIComponent(T.value)}`, "_blank");
+        else window.open(modo() === "app" ? `whatsapp://send?${q}` : `https://web.whatsapp.com/send?${q}`, modo() === "app" ? "_self" : "gfwhats");
+        const e = $("#fqE", fq); e.classList.replace("ghost", "accent"); e.focus();
+      };
+      $("#fqE", fq).onclick = async e => { e.currentTarget.disabled = true; await marcarQuarta(x, chave, i); falta.splice(falta.indexOf(x), 1); feitos++; renderShell(); passo(); };
+    };
+    passo();
+  });
 }
 /* lista do que mandar hoje */
 function mensagensHoje() {
@@ -2770,15 +2843,10 @@ VIEWS.home = el => {
   // v17: tela inicial enxuta, do jeito que ele pediu
   const amanha = addDays(H, 1);
   const consAmanha = todas.filter(c => c.data === amanha).sort((a, b) => a.hora.localeCompare(b.hora));
-  const dow = dt(H).getDay(), quarta = addDays(H, (3 - dow + 7) % 7), ehQuarta = dow === 3;
-  const ativos = State.patients.filter(p => p.plano?.status === "ativo");
-  const tipoSem = ["semanal", "semanal2", "semanal3"][Math.floor(dt(quarta).getTime() / 6048e5) % 3];
-  const semKey = "semanal:" + quarta, semFeitos = ativos.filter(p => p.msgs?.[semKey]);
-  const semFalta = ativos.filter(p => !p.msgs?.[semKey]);
+  const fila = filaQuarta(H);
   const proxSem = [1, 2, 3, 4, 5, 6, 7].map(i => addDays(H, i)).map(d => ({ d, cs: todas.filter(c => c.data === d).sort((a, b) => a.hora.localeCompare(b.hora)) })).filter(x => x.cs.length);
   const outrasMsgs = msgs;
   const avisos = atencao.length + outrasMsgs.length;
-  const textoSem = ativos[0] ? montarMsg(tipoSem, ativos[0], null).replace(primeiroNome(ativos[0].nome), "{nome}") : (State.config?.msgs?.[tipoSem] || MSG_PADRAO[tipoSem]);
   el.innerHTML = `
     <div class="h-top fade"><div><span class="label">${dataLonga}</span><h1 class="metal">${saudacao().replace(/^./, x => x.toUpperCase())}, Gabriel</h1><p>${frase}${frase2}</p></div>
       <div class="h-act"><button class="btn ghost" id="hTar">${icon("tarefas")} Nova tarefa</button><button class="btn ghost" id="hPac">${icon("pacientes")} Novo paciente</button><button class="btn" id="hMarcar">${icon("mais")} Marcar consulta</button></div></div>
@@ -2811,9 +2879,9 @@ VIEWS.home = el => {
         ${consAmanha.length ? `<div class="msgs">${consAmanha.map((c, i) => { const ok = c.status !== "aguardando", env = c.p.msgs?.["confirmacao:" + c.id]; return `<div class="msg"><div class="who">${avatar(c.p)}<div style="flex:1;min-width:0"><b>${esc(c.p.nome)}</b><small>${hm(c.hora)} · ${TIPOS[c.tipo]?.[0]}${env && !ok ? " · mensagem enviada" : ""}</small></div>
           ${ok ? `<span class="chip ok">${CONS_ST[c.status][0]}</span>` : `<button class="btn sm wa ic" data-cfw="${i}" title="Enviar no WhatsApp">${icon("whats")}</button><button class="btn ghost sm" data-cfok="${i}">${icon("check")} Confirmou</button>`}</div>
           ${ok ? "" : `<p>${esc(montarMsg("confirmacao", c.p, c))}</p>`}</div>`; }).join("")}</div>` : '<div class="empty" style="padding:26px 10px">Nenhuma consulta marcada para amanhã.</div>'}</div>
-      <div class="card fade" id="hSem"><div class="card-h"><h3>Mensagem de quarta <span class="muted">· texto ${tipoSem === "semanal" ? 1 : tipoSem.slice(-1)} de 3</span></h3><span class="chip ${ehQuarta ? (semFalta.length ? "warn" : "ok") : ""}">${ehQuarta ? `${semFeitos.length} de ${ativos.length} enviadas` : `próxima: ${diaExtenso(quarta)}`}</span></div>
-        <p class="hs-txt">${esc(textoSem)}</p>
-        ${ehQuarta ? (semFalta.length ? `<div class="hs-l">${semFalta.map(p => `<div class="who line">${avatar(p)}<div style="flex:1;min-width:0"><b>${esc(p.nome)}</b></div><button class="btn sm wa ic" data-sem="${p.id}" title="Enviar no WhatsApp">${icon("whats")}</button><button class="btn ghost sm ic" data-semok="${p.id}" title="Marcar como enviada">${icon("check")}</button></div>`).join("")}</div>` : '<div class="empty" style="padding:18px 10px">Todos os ativos já receberam ✓</div>') : `<p class="muted" style="font-size:12.5px;margin:10px 0 0">Na quarta aparece aqui a lista dos ${ativos.length} pacientes ativos para enviar um por um. O texto muda em Configurações.</p>`}</div>
+      <div class="card fade" id="hSem"><div class="card-h"><h3>Mensagem de quarta <span class="muted">· ${diaExtenso(fila.data)}</span></h3><span class="chip ${fila.aberta ? (fila.falta.length ? "warn" : "ok") : ""}">${fila.itens.length - fila.falta.length} de ${fila.itens.length} enviadas</span></div>
+        ${fila.falta.length ? `<button class="btn ${fila.aberta ? "accent" : "ghost"} block" id="hFila">${icon("whats")} ${fila.aberta ? "Começar a fila" : "Adiantar a fila"} (${fila.falta.length})</button>
+        <div class="hs-l">${["marcar", "semanal"].map(g => { const xs = fila.falta.filter(x => x.grupo === g); return xs.length ? `<div class="qd-h" style="margin-top:12px"><span class="label">${g === "marcar" ? "Chamar para marcar consulta" : "Perguntar como está a dieta"}</span><span class="badge">${xs.length}</span></div>${xs.map(x => `<div class="who line">${avatar(x.p)}<div style="flex:1;min-width:0"><b>${esc(x.p.nome)}</b><small>${x.info}</small></div><button class="btn sm wa ic" data-sem="${x.p.id}" title="Ver mensagem e enviar">${icon("whats")}</button><button class="btn ghost sm ic" data-semok="${x.p.id}" title="Marcar como enviada">${icon("check")}</button></div>`).join("")}` : ""; }).join("")}</div>` : `<div class="empty" style="padding:18px 10px">${fila.itens.length ? "Todos os ativos já receberam ✓" : "Nenhum paciente com plano ativo."}</div>`}</div>
     </div>
 
     <div class="h-grid3">
@@ -2835,8 +2903,9 @@ VIEWS.home = el => {
   el.querySelectorAll("[data-qp]").forEach(r => (r.onclick = e => { if (!e.target.closest("button")) go("paciente", r.dataset.qp); }));
   el.querySelectorAll("[data-cfw]").forEach(b => (b.onclick = () => { const c = consAmanha[+b.dataset.cfw]; abrirWhats("confirmacao", c.p, c, "confirmacao:" + c.id); setTimeout(renderShell, 400); }));
   el.querySelectorAll("[data-cfok]").forEach(b => (b.onclick = async () => { const c = consAmanha[+b.dataset.cfok]; c.p.consultas.find(x => x.id === c.id).status = "confirmada"; await Store.savePatient(c.p); toast("Consulta confirmada."); renderShell(); }));
-  el.querySelectorAll("[data-sem]").forEach(b => (b.onclick = () => { const p = State.patients.find(x => x.id === b.dataset.sem); abrirWhats(tipoSem, p, null, semKey); setTimeout(renderShell, 400); }));
-  el.querySelectorAll("[data-semok]").forEach(b => (b.onclick = async () => { const p = State.patients.find(x => x.id === b.dataset.semok); (p.msgs ||= {})[semKey] = H; await Store.savePatient(p); renderShell(); }));
+  el.querySelectorAll("[data-sem]").forEach(b => (b.onclick = () => abrirFila(b.dataset.sem)));
+  const hFila = $("#hFila", el); if (hFila) hFila.onclick = () => abrirFila();
+  el.querySelectorAll("[data-semok]").forEach(b => (b.onclick = async () => { const x = fila.itens.find(x => x.p.id === b.dataset.semok); await marcarQuarta(x, fila.chave, textoQuarta(x.p, x.grupo)); renderShell(); }));
   el.querySelectorAll("[data-c]").forEach(r => (r.onclick = e => { if (e.target.closest("button")) return; const p = State.patients.find(x => x.id === r.dataset.p); consultaForm({ ...p.consultas.find(c => c.id === r.dataset.c) }, p); }));
   el.querySelectorAll("[data-conf]").forEach(b => (b.onclick = async () => { const [pid, cid] = b.dataset.conf.split("|"), p = State.patients.find(x => x.id === pid); p.consultas.find(c => c.id === cid).status = "confirmada"; await Store.savePatient(p); toast("Consulta confirmada."); renderShell(); }));
   el.querySelectorAll("[data-lav]").forEach(b => (b.onclick = () => { const [pid, cid] = b.dataset.lav.split("|"); go("avaliacao", { pid, cid }); }));
