@@ -238,6 +238,7 @@ table.comp tr.sub td{color:var(--muted);font-size:13.5px}
 
 /* ---------- componentes da central ---------- */
 .row-c{display:flex;align-items:center;gap:6px}
+.ag-md{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.ag-md label{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:14px;cursor:pointer}.ag-md label:has(:checked){border-color:currentColor}.ag-md small{display:block;opacity:.7;margin-top:2px}.ag-rev [hidden],[data-hr][hidden]{display:none!important}
 .ag-rev{max-height:44vh;overflow:auto;margin:12px 0}.ag-it{padding:12px 0;border-bottom:1px solid var(--line)}.ag-it textarea{margin-top:8px}.ag-it.off{opacity:.45}
 .modal.ag-m{max-width:680px}.ag-tela .gate-card{max-width:620px;text-align:left}.ag-tela .ag-txt{white-space:pre-wrap;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}.ag-tela .row-c{flex-wrap:wrap;gap:8px}
 .badge{min-width:22px;height:22px;border-radius:99px;background:var(--olive);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;padding:0 6px}
@@ -2570,7 +2571,7 @@ VIEWS.mensagens = el => {
       <div class="row-c" style="flex-wrap:wrap;gap:8px">${fila.falta.length ? `<button class="btn ${fila.aberta ? "accent" : "ghost"}" id="mqM">${icon("whats")} Fazer manualmente</button>` : ""}${MOBILE ? "" : `<button class="btn ghost" id="mqA">Ativar agente</button>`}</div></div></div>
     <div class="tabs" style="margin:16px 0"><button data-cat="confirmar" class="${cat === "confirmar" ? "on" : ""}">Confirmar consultas${conf.some(c => c.status === "aguardando") ? ` (${conf.filter(c => c.status === "aguardando").length})` : ""}</button>${ORDEM_Q.map(g => { const n = fila.falta.filter(x => x.grupo === g).length; return `<button data-cat="${g}" class="${g === cat ? "on" : ""}">${CAT_Q[g][0]}${n ? ` (${n})` : ""}</button>`; }).join("")}<button data-cat="lista" class="${cat === "lista" ? "on" : ""}">Toda quarta, 18h${nLista ? ` (${nLista})` : ""}</button></div>
     ${cat === "lista" ? `<div class="card fade"><div class="card-h"><h3>Quem recebe toda quarta às 18h</h3><button class="btn ghost sm" id="lqT" style="flex:none">${nLista === listaQ.length ? "Desmarcar todos" : "Marcar todos"}</button></div>
-      <label class="ap-ck" style="align-items:flex-start;margin-bottom:10px"><input type="checkbox" id="lqA" ${State.config?.autoQuarta ? "checked" : ""}><span><b>Preparar sozinho toda quarta.</b> Abra a Central na quarta e deixe a aba aberta. Quando você parar de usar, ela entra na tela do agente e espera as 18h.</span></label>
+      <label class="ap-ck" style="align-items:flex-start;margin-bottom:10px"><input type="checkbox" id="lqA" ${State.config?.autoQuarta ? "checked" : ""}><span><b>Programar toda quarta, 18h.</b> Abra a Central na quarta e deixe a aba aberta. Quando você parar de usar, ela entra na tela do agente e espera as 18h. Desligado, você inicia pelo botão Ativar agente.</span></label>
       ${listaQ.map(p => `<div class="who line" style="flex-wrap:wrap"><label class="who" style="flex:1;min-width:190px;cursor:pointer"><input type="checkbox" data-lq="${p.id}" ${p.quarta ? "checked" : ""}>${avatar(p)}<div style="flex:1;min-width:0"><b>${esc(p.nome)}</b><small>${[congelado(p) ? "congelado" : "", foneWa(p.telefone) ? "" : "sem WhatsApp no cadastro", p.sexo ? "" : "sem sexo no cadastro"].filter(Boolean).join(" · ")}</small></div></label>${p.sexo ? "" : `<select class="ta" style="width:auto;padding:6px 10px;font-size:13px" data-sx="${p.id}" title="Sexo no cadastro"><option value="">Sexo…</option><option value="M">Masculino</option><option value="F">Feminino</option></select>`}<input class="ta" style="width:130px;padding:6px 10px;font-size:13px" data-ap="${p.id}" value="${esc(p.apelido || "")}" placeholder="Chamar de…" maxlength="30" title="Apelido usado nas mensagens informais">${btnAbord(p)}</div>`).join("") || '<div class="empty" style="padding:18px 10px">Nenhum paciente ativo ou congelado.</div>'}</div>` : cat === "confirmar" ? `<div class="card fade"><div class="card-h"><p class="muted" style="margin:0;font-size:13px">Consultas de amanhã, ${diaExtenso(addDays(hoje(), 1))}. É a mesma lista do Início. O agente pode enviar na véspera e às 9h do dia.</p><button class="btn ghost sm" id="mqT" style="flex:none">Editar textos</button></div>${listaConfirmar(conf)}</div>${cardDuvidas()}${cardRespostas()}
     ${conf.length ? `<div class="card fade" style="margin-top:16px"><div class="card-h"><h3>Jeito de falar</h3></div>${conf.map(c => `<div class="who line" style="flex-wrap:wrap">${avatar(c.p)}<div style="flex:1;min-width:150px"><b>${esc(c.p.nome)}</b></div>${btnAbord(c.p)}</div>`).join("")}</div>` : ""}` : `<div class="card fade"><div class="card-h"><p class="muted" style="margin:0;font-size:13px">${{ semanal: "Ativos que consultaram no mês ou já têm horário marcado.", marcar: `Ativos sem consulta no mês, sem horário marcado e há ${DIAS_COBRAR} dias ou mais da última.`, voltar: `Um convite por mês, a partir de ${DIAS_CONVITE} dias de congelamento. Para depois de ${MAX_SEM_RESPOSTA} seguidos sem resposta.` }[cat]}</p><button class="btn ghost sm" id="mqT" style="flex:none">Editar textos</button></div>
       ${falta.map(linha).join("") || `<div class="empty" style="padding:18px 10px">${xs.length ? "Todos já receberam ✓" : "Ninguém para enviar nesta quarta."}</div>`}${feitas.map(linha).join("")}</div>`}
@@ -2616,6 +2617,7 @@ VIEWS.mensagens = el => {
    segura os horários programados e guarda o que foi enviado; quem age no WhatsApp Web é o Claude no Chrome. */
 const AG_MAX = 20, AG_PAUSA = [120, 300], HORA_VESPERA = "18:00", HORA_MANHA = "09:00";
 const agHoje = n => { let a = {}; try { a = JSON.parse(localStorage.getItem("gf-agente")) || {}; } catch {} if (a.dia !== hoje()) a = { dia: hoje(), n: 0 }; if (n) { a.n += n; localStorage.setItem("gf-agente", JSON.stringify(a)); } return a.n; };
+const pedidoAgente = prog => (prog ? "Tarefa agendada da minha Central, para rodar neste computador.\n\n" : "Vamos começar agora. Se a tela mostrar \"Pronto para o agente\", clique em \"Começar\".\n\n") + PEDIDO_AGENTE;
 const PEDIDO_AGENTE = `Você vai me ajudar a enviar mensagens que eu já revisei. No meu Chrome está aberta a "Tela do agente" da minha Central. Se a tela disser "Aguardando horário", não há nada para fazer agora: encerre. Se ela pedir senha ou não estiver aberta, pare e me avise. Siga só o que está nela, um paciente por vez:
 
 1. Abra o link da conversa mostrado na tela, no WhatsApp Web, e confira se o número é o mesmo.
@@ -2650,14 +2652,17 @@ function revisarAgente() {
   if (!gr.length) return toast("Nada para o agente enviar agora.");
   if (resta <= 0 && !gr.some(g => g.k === "resp")) return toast(`O limite de ${AG_MAX} mensagens de hoje já foi usado.`);
   const dataDe = (g, it) => g.k === "manha" ? it.c.data : H, itens = gr.flatMap(g => g.its.map(it => ({ ...it, g })));
-  modal(`<h2>Revisar antes de ativar o agente</h2><p class="sub">Na quarta, vêm marcadas as pessoas da lista "Toda quarta, 18h". Mude quem quiser e ajuste os textos. O agente só envia o que estiver aqui, no horário escolhido.</p>
-    <div class="ag-rev">${gr.map(g => `<div class="row-c ag-g" data-g="${g.k}" style="justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 0"><label class="ap-ck"><input type="checkbox" data-todos ${g.k !== "quarta" || g.its.some(it => it.p.quarta) ? "checked" : ""}><b>${g.l} (${g.its.length})</b></label><label class="ap-ck">Enviar às <input type="time" class="ta" style="width:auto;padding:6px 10px" data-hora value="${g.k === "vespera" ? HORA_VESPERA : g.k === "manha" ? HORA_MANHA : g.k === "quarta" && ehQuarta() && Date.now() < hojeAs(HORA_QUARTA) ? HORA_QUARTA : ""}"></label></div>
+  modal(`<h2>Revisar antes de ativar o agente</h2><p class="sub">Na quarta, vêm marcadas as pessoas da lista "Toda quarta, 18h". Mude quem quiser e ajuste os textos. O agente só envia o que estiver aqui.</p>
+    <div class="ag-md"><label><input type="radio" name="agMd" value="agora" checked><span><b>Iniciar agora</b><small>Você cola o pedido no Claude e ele começa na hora.</small></span></label><label><input type="radio" name="agMd" value="prog"><span><b>Programar</b><small>A tela espera o horário e a tarefa agendada do Claude envia.</small></span></label></div>
+    <div class="ag-rev">${gr.map(g => `<div class="row-c ag-g" data-g="${g.k}" style="justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 0"><label class="ap-ck"><input type="checkbox" data-todos ${g.k !== "quarta" || g.its.some(it => it.p.quarta) ? "checked" : ""}><b>${g.l} (${g.its.length})</b></label><label class="ap-ck" data-hr>Enviar às <input type="time" class="ta" style="width:auto;padding:6px 10px" data-hora value="${g.k === "vespera" ? HORA_VESPERA : g.k === "manha" ? HORA_MANHA : g.k === "quarta" && ehQuarta() && Date.now() < hojeAs(HORA_QUARTA) ? HORA_QUARTA : ""}"></label></div>
       ${itens.map((it, k) => it.g !== g ? "" : `<div class="ag-it ${it.x && !it.p.quarta ? "off" : ""}" data-k="${k}"><label class="who" style="cursor:pointer"><input type="checkbox" ${it.x && !it.p.quarta ? "" : "checked"}><div style="flex:1;min-width:0"><b>${esc(it.p.nome)}</b><small>${it.info} · ${modoDe(it.p)}</small></div><span class="chip ${it.chip[1]}">${it.chip[0]}</span></label>${it.tipo === "resp" ? "" : '<textarea class="ta" rows="3" data-t="1"></textarea>'}${it.x && it.x.grupo !== "voltar" && pendente(it.x) && (it.p.acomp.seg || 0) + 1 < MAX_SEG ? '<small class="muted">Se não respondeu à última:</small><textarea class="ta" rows="2" data-t="2"></textarea>' : ""}</div>`).join("")}`).join("")}</div>
-    <p class="muted" style="font-size:13px">Horário vazio ou que já passou = começar agora.${parados.length ? ` ${parados.map(x => esc(primeiroNome(x.p.nome))).join(", ")}: ${MAX_SEG} mensagens seguidas sem resposta, melhor você falar pessoalmente.` : ""}</p>
+    <p class="muted" style="font-size:13px"><span data-hr>Horário vazio ou que já passou vai junto com o próximo horário da lista. </span>${parados.length ? ` ${parados.map(x => esc(primeiroNome(x.p.nome))).join(", ")}: ${MAX_SEG} mensagens seguidas sem resposta, melhor você falar pessoalmente.` : ""}</p>
     <label class="ap-ck" style="align-items:flex-start"><input type="checkbox" id="agC"><span>Sei que o WhatsApp não permite automação em conta comum e pode bloquear meu número, e que o agente vai ver as conversas que aparecerem na tela.</span></label>
     <div class="actions" style="margin-top:16px;flex-wrap:wrap"><button class="btn ghost" id="agM">Cancelar</button><button class="btn accent" id="agOk" disabled></button></div>`, (m, fechar) => {
     m.querySelector(".modal").classList.add("ag-m");
-    const horaDe = g => $(`[data-g=${g.k}] [data-hora]`, m).value, quando = it => { const h = horaDe(it.g); return h ? new Date(`${dataDe(it.g, it)}T${h}:00`).getTime() : 0; };
+    const prog = () => $("[name=agMd]:checked", m).value === "prog", horaDe = g => $(`[data-g=${g.k}] [data-hora]`, m).value, fut = it => { const h = horaDe(it.g), t = h ? new Date(`${dataDe(it.g, it)}T${h}:00`).getTime() : 0; return t > Date.now() ? t : 0; };
+    const depois = it => !prog() && dataDe(it.g, it) !== H; // lembrete do dia de uma consulta de amanhã: só programado
+    const quando = it => { if (!prog()) return 0; const ts = marc().map(d => fut(itens[+d.dataset.k])).filter(Boolean); return fut(it) || (ts.length ? Math.min(...ts) : 0); };
     const escrever = () => m.querySelectorAll(".ag-it").forEach(d => { if (!$("textarea", d)) return; // refaz a saudação conforme o horário, sem mexer no que ele editou
       const it = itens[+d.dataset.k], em = Math.max(quando(it), Date.now()), h = new Date(em).getHours(), T = $("[data-t='1']", d), T2 = $("[data-t='2']", d);
       const t = it.x ? textosAgente(it.x, h) : {}; it.i = t.i; it.i2 = t.i2;
@@ -2665,17 +2670,20 @@ function revisarAgente() {
       if (it.tipo === "manha") $("small", d).textContent = `${it.info} · ${modoDe(it.p)}${it.c.hora <= new Date(em).toTimeString().slice(0, 5) && it.c.data === isoLocal(new Date(em)) ? " · é antes do envio, não será mandada" : ""}`;
       if (T2 && !T2.dataset.ed) T2.value = t.texto2;
     });
-    escrever(); m.querySelectorAll(".ag-it textarea").forEach(t => (t.oninput = () => (t.dataset.ed = 1)));
-    const marc = () => [...m.querySelectorAll(".ag-it")].filter(d => $("input", d).checked);
-    const lib = () => { const t = marc().length, n = marc().filter(d => $("textarea", d)).length; $("#agOk", m).disabled = !t || n > resta || !$("#agC", m).checked; $("#agOk", m).textContent = n > resta ? `Máximo de ${resta} hoje (${n} marcados)` : `Ativar agente (${t})`; };
+    m.querySelectorAll(".ag-it textarea").forEach(t => (t.oninput = () => (t.dataset.ed = 1)));
+    const marc = () => [...m.querySelectorAll(".ag-it")].filter(d => $("input", d).checked && !depois(itens[+d.dataset.k]));
+    const lib = () => { const t = marc().length, n = marc().filter(d => $("textarea", d)).length; $("#agOk", m).disabled = !t || n > resta || !$("#agC", m).checked; $("#agOk", m).textContent = n > resta ? `Máximo de ${resta} hoje (${n} marcados)` : `${prog() ? "Programar" : "Iniciar agora"} (${t})`; };
     m.querySelectorAll("[data-hora]").forEach(h => (h.onchange = escrever));
     m.querySelectorAll("[data-todos]").forEach(c => (c.onchange = () => { m.querySelectorAll(".ag-it").forEach(d => { if (itens[+d.dataset.k].g.k === c.closest(".ag-g").dataset.g) { $("input", d).checked = c.checked; d.classList.toggle("off", !c.checked); } }); lib(); }));
-    m.querySelectorAll(".ag-it input").forEach(c => (c.onchange = () => { c.closest(".ag-it").classList.toggle("off", !c.checked); lib(); })); $("#agC", m).onchange = lib; lib();
+    m.querySelectorAll(".ag-it input").forEach(c => (c.onchange = () => { c.closest(".ag-it").classList.toggle("off", !c.checked); lib(); })); $("#agC", m).onchange = lib;
+    const modo = () => { m.querySelectorAll("[data-hr]").forEach(e => (e.hidden = !prog())); m.querySelectorAll(".ag-it").forEach(d => (d.hidden = depois(itens[+d.dataset.k]))); m.querySelectorAll(".ag-g").forEach(d => (d.hidden = gr.find(g => g.k === d.dataset.g).its.every(it => depois({ ...it, g: { k: d.dataset.g } })))); escrever(); lib(); };
+    m.querySelectorAll("[name=agMd]").forEach(x => (x.onchange = modo)); modo();
     $("#agM", m).onclick = fechar;
     $("#agOk", m).onclick = async () => {
       const lote = marc().map(d => { const it = itens[+d.dataset.k]; return { tipo: it.tipo, pid: it.p.id, cid: it.c?.id, i: it.i, i2: it.i2, em: quando(it), texto: $("[data-t='1']", d)?.value.trim() || "", texto2: $("[data-t='2']", d)?.value.trim() }; }).filter(x => x.texto || x.tipo === "resp").sort((a, b) => a.em - b.em);
       if (!lote.length) return toast("Escreva o texto de pelo menos um paciente.");
-      try { await navigator.clipboard.writeText(PEDIDO_AGENTE); } catch { /* o botão "Copiar pedido" da tela resolve */ }
+      if (prog() && !lote.some(x => x.em)) return toast("Escolha um horário que ainda não passou, ou use Iniciar agora.");
+      try { await navigator.clipboard.writeText(pedidoAgente(prog())); } catch { /* o botão "Copiar pedido" da tela resolve */ }
       fechar(); telaAgente(lote);
     };
   });
@@ -2700,6 +2708,7 @@ function telaAgente(lote, auto) {
     tic(); tAgente = setInterval(tic, 1000);
   };
   // confere tudo de novo na hora: consulta remarcada, alguém marcado em outro aparelho, horário perdido
+  const horasT = () => [...new Set(lote.filter(x => x.em > Date.now()).map(x => x.em % 864e5))].map(t => new Date(t + 5 * 60000).toTimeString().slice(0, 5).replace(":", "h")).join(" e ");
   const conferir = it => {
     if (it.tipo === "quarta") { const { chave, falta } = filaQuarta(), x = falta.find(f => f.p.id === it.pid); return x && { p: x.p, x, chave }; }
     const c = filaConfirma()[it.tipo].find(c => c.id === it.cid && c.p.id === it.pid); // na véspera só vale para amanhã; de manhã, só para hoje
@@ -2708,7 +2717,7 @@ function telaAgente(lote, auto) {
   lote.forEach(it => { if (it.cid) { const c = State.patients.find(p => p.id === it.pid)?.consultas.find(c => c.id === it.cid); it.hora = c.data + c.hora; } });
   const passo = () => {
     const it = lote[0]; if (!it) return fim();
-    if (it.em > Date.now()) return esperar(it.em, "Aguardando horário", `<p>Próximo envio: <b>${new Date(it.em).toLocaleString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</b> · ${lote.length} na lista.</p><p class="muted">Deixe esta aba aberta, o computador ligado e o WhatsApp Web conectado. Agente: nada para fazer agora, encerre.</p><div class="row-c"><button class="btn ghost" id="agP">Copiar pedido</button>${parar}</div>`), copiar();
+    if (it.em > Date.now()) return esperar(it.em, "Aguardando horário", `<p>Próximo envio: <b>${new Date(it.em).toLocaleString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</b> · ${lote.length} na lista.</p><p class="muted">Deixe esta aba aberta, o computador ligado e o WhatsApp Web conectado. Agente: nada para fazer agora, encerre.</p><p class="muted"><b>Só na primeira vez:</b> no aplicativo Claude deste computador, crie uma tarefa agendada para ${horasT()}, com a opção de usar este computador, e cole o pedido (botão abaixo).</p><div class="row-c"><button class="btn ghost" id="agP">Copiar pedido</button>${parar}</div>`), copiar();
     if (it.tipo !== "resp" && agHoje() >= AG_MAX) return fim();
     const a = conferir(it); if (!a) { const st = State.patients.find(p => p.id === it.pid)?.consultas?.find(c => c.id === it.cid); if (!(st && ((it.tipo !== "manha" && st.status === "confirmada") || respWpp(st) === "nao"))) res.tarde.push(it.pid); lote.shift(); return passo(); }
     const { p, x } = a, f = foneWa(p.telefone), pend = x && pendente(x);
@@ -2751,7 +2760,7 @@ function telaAgente(lote, auto) {
       esperar(Math.max(lote[0].em, Date.now() + (AG_PAUSA[0] + Math.random() * (AG_PAUSA[1] - AG_PAUSA[0])) * 1000), "Aguarde", `<p>Próximo paciente em <b id="agS"></b>.</p>${parar}`);
     }));
   };
-  const copiar = () => { if ($("#agP")) $("#agP").onclick = () => navigator.clipboard.writeText(PEDIDO_AGENTE).then(() => toast("Pedido copiado."), () => toast("Não consegui copiar.")); };
+  const copiar = () => { if ($("#agP")) $("#agP").onclick = () => navigator.clipboard.writeText(pedidoAgente(prog)).then(() => toast("Pedido copiado."), () => toast("Não consegui copiar.")); };
   if (lote[0].em > Date.now()) return passo();
   tela(`<h2>Pronto para o agente</h2><p>1. Abra o Claude no Chrome nesta aba.<br>2. Cole o pedido (já copiado) e envie.<br>3. Acompanhe pela tela. Para interromper, clique em Parar aqui ou no painel do Claude.</p><p class="muted">Agente: clique em Começar.</p><div class="row-c"><button class="btn accent" id="agI">Começar</button><button class="btn ghost" id="agP">Copiar pedido</button>${parar}</div>`);
   $("#agI").onclick = passo; copiar();
