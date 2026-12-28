@@ -1309,6 +1309,7 @@ function gate(inner) { root().innerHTML = `<div class="gate"><div class="gate-ca
 
 async function start() {
   aplicarTema();
+  if (ESPELHO) return espelho();
   if (MOBILE) {
     Store.dir = new VDir();
     try { await Store.loadVault(); } catch { Store.vault = null; }
@@ -1457,9 +1458,9 @@ function recoverScreen() {
 
 /* ---------- bloqueio automático por inatividade ---------- */
 const LOCK_MIN = 60; let idleTimer, AGENTE = null, tAgente;
-function armIdle() { Sessao.renovar(); clearTimeout(idleTimer); if (AGENTE?.prog) return; /* programado: a tela não mostra dados e bloqueia ao sair */ ultUso = Date.now(); idleTimer = setTimeout(() => prepararQuarta() || lockNow(), LOCK_MIN * 60000); }
+function armIdle() { Sessao.renovar(); clearTimeout(idleTimer); if (AGENTE?.prog) return; /* programado: a tela não mostra dados e bloqueia ao sair */ ultUso = Date.now(); idleTimer = setTimeout(() => prepararQuarta() || (PC.quer() ? telaEspera() : lockNow()), LOCK_MIN * 60000); }
 ["mousemove", "keydown", "click", "scroll", "touchstart"].forEach(ev => addEventListener(ev, () => Store.master && armIdle(), { passive: true }));
-function lockNow() { AGENTE = null; clearInterval(tAgente); const l = Sessao.limpar(); Nuvem.parar(); Store.lock(); State.patients = []; clearTimeout(idleTimer); l.then(loginScreen); }
+function lockNow() { AGENTE = null; PC.espera = false; clearInterval(tAgente); const l = Sessao.limpar(); Nuvem.parar(); Store.lock(); State.patients = []; clearTimeout(idleTimer); l.then(loginScreen); }
 
 /* ---------- estrutura do app ---------- */
 const State = { patients: [], view: "painel", param: null };
@@ -1705,6 +1706,7 @@ function patientForm(p = null) {
     <p class="muted" style="font-size:12.5px;margin:-4px 0 12px">Nascimento e sexo podem ficar para depois, mas são necessários para lançar avaliação (as fórmulas dependem deles).</p>
     <div class="field"><span class="label">WhatsApp (com DDD)</span><input id="tel" placeholder="ex.: 11 91234-5678" value="${esc(p?.telefone)}"></div>
     <div class="field"><span class="label">Observações (opcional)</span><textarea id="obs" rows="3">${esc(p?.obs)}</textarea></div>
+    <label class="ap-ck" style="margin-bottom:12px"><input type="checkbox" id="semMsg" ${p?.semMsg ? "checked" : ""}><span>Não enviar mensagens para este paciente</span></label>
     <div class="err" id="err"></div>
     <div class="actions">${p ? '<button class="btn ghost danger" id="del" style="margin-right:auto">Excluir paciente</button>' : ""}<button class="btn ghost" id="x">Cancelar</button><button class="btn" id="s">Salvar</button></div>`, (m, close) => {
     $("#nome", m).focus(); $("#x", m).onclick = close;
@@ -1718,6 +1720,7 @@ function patientForm(p = null) {
       if (idade != null && idade < 10 && !avisouIdade) { avisouIdade = true; return ($("#err", m).textContent = `Com essa data a idade fica ${idade} ano(s). Confira o ano. Se estiver certo, clique em Salvar de novo.`); }
       const data = p || { id: await Store.nextId(), criadoEm: new Date().toISOString(), avaliacoes: [] };
       Object.assign(data, { nome, nascimento: nasc, sexo, telefone: $("#tel", m).value.trim(), obs: $("#obs", m).value.trim() });
+      if ($("#semMsg", m).checked) data.semMsg = true; else delete data.semMsg;
       await Store.savePatient(data);
       if (!p) State.patients.push(data);
       State.patients.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
@@ -2445,13 +2448,13 @@ function textosDe(x, seg = x.p.acomp?.seg || 0) {
 /* fila de quarta: ativos; sem consulta no mês, sem horário marcado e sem consulta recente = chamar para marcar */
 function filaQuarta(H = hoje()) {
   const dow = dt(H).getDay(), data = addDays(H, dow >= 3 && dow <= 5 ? 3 - dow : (3 - dow + 7) % 7), chave = "semanal:" + data;
-  const itens = State.patients.filter(p => p.plano?.status === "ativo").map(p => {
+  const itens = State.patients.filter(p => p.plano?.status === "ativo" && !p.semMsg).map(p => {
     const u = ultima(p), prox = proxima(p), dias = u ? diffDays(u.data, H) : null;
     const grupo = prox || (u && (u.data.slice(0, 7) === H.slice(0, 7) || dias < DIAS_COBRAR)) ? "semanal" : "marcar";
     const info = [u ? `última consulta há ${dias} dia${dias === 1 ? "" : "s"}` : "nenhuma consulta registrada", prox ? `marcada ${diaExtenso(prox.data)}` : "", p.acomp?.seg ? `${p.acomp.seg} sem resposta` : "", foneWa(p.telefone) ? "" : "sem WhatsApp no cadastro"].filter(Boolean).join(" · ");
     return { p, grupo, info, feito: !!p.msgs?.[chave] };
   });
-  for (const p of State.patients.filter(congelado)) {
+  for (const p of State.patients.filter(p => congelado(p) && !p.semMsg)) {
     const i = conviteInfo(p, data), feito = !!p.msgs?.[chave];
     if (feito || i.vez) itens.push({ p, grupo: "voltar", feito, info: [i.ini ? `congelado desde ${fmtDate(i.ini)}` : "plano congelado", i.ult ? `último convite em ${fmtDate(i.ult.em)}` : "primeiro convite", foneWa(p.telefone) ? "" : "sem WhatsApp no cadastro"].filter(Boolean).join(" · ") });
   }
@@ -2516,9 +2519,11 @@ function abrirFila(pid) {
 const consultasAmanha = () => todasConsultas().filter(c => c.status !== "cancelada" && c.data === addDays(hoje(), 1)).sort((a, b) => a.hora.localeCompare(b.hora));
 const MODOS = { informal: "Informal", formal: "Formal", personalizada: "Personalizada" };
 const modoDe = p => (MODOS[p.abordagem] ? p.abordagem : "informal");
-const btnAbord = p => `<select class="ta" style="width:auto;padding:6px 10px;font-size:13px" data-ab="${p.id}" title="Jeito de falar">${Object.entries(MODOS).map(([k, l]) => `<option value="${k}" ${k === modoDe(p) ? "selected" : ""}>${l}</option>`).join("")}</select>${modoDe(p) === "personalizada" ? `<button class="btn ghost sm" data-tx="${p.id}">Textos</button>` : ""}`;
+const btnAbord = p => `<select class="ta" style="width:auto;padding:6px 10px;font-size:13px" data-ab="${p.id}" title="Jeito de falar">${Object.entries(MODOS).map(([k, l]) => `<option value="${k}" ${!p.semMsg && k === modoDe(p) ? "selected" : ""}>${l}</option>`).join("")}<option value="nao" ${p.semMsg ? "selected" : ""}>Não enviar</option></select>${modoDe(p) === "personalizada" && !p.semMsg ? `<button class="btn ghost sm" data-tx="${p.id}">Textos</button>` : ""}`;
+/* p.semMsg = não recebe nenhuma mensagem: fica fora das filas, do agente e das sugestões */
+async function semMensagem(p, v) { if (v) p.semMsg = true; else delete p.semMsg; await Store.savePatient(p); toast(v ? `${primeiroNome(p.nome)} não recebe mais mensagens.` : `${primeiroNome(p.nome)} volta a receber mensagens.`); renderShell(); }
 /* toda quarta às 18h: p.quarta = recebe pelo agente. config.autoQuarta = a Central se prepara sozinha */
-const HORA_QUARTA = "18:00", podeQuarta = p => p.plano?.status === "ativo" || congelado(p);
+const HORA_QUARTA = "18:00", podeQuarta = p => !p.semMsg && (p.plano?.status === "ativo" || congelado(p));
 const hojeAs = h => new Date(`${hoje()}T${h}:00`).getTime(), ehQuarta = () => dt(hoje()).getDay() === 3;
 function textosAgente(x, h) {
   const t = textosDe(x, pendente(x) ? 0 : undefined), o = { texto: montarMsg(t.ks[t.i], x.p, null, h), i: t.i, i2: t.i }, seg = (x.p.acomp?.seg || 0) + 1;
@@ -2532,17 +2537,20 @@ function loteQuarta() {
 /* quarta-feira, Central aberta e parada: em vez de só bloquear, abre a tela do agente, que não mostra dados e pede senha ao sair */
 let ultUso = 0;
 function prepararQuarta() {
-  if (AGENTE || !Store.master || MOBILE || !document.querySelector(".app") || document.querySelector(".modal-bg") || Date.now() > hojeAs("20:00")) return false;
+  const esp = AGENTE?.espera; if (esp && (Date.now() < hojeAs("17:55") || PC.quarta === hoje())) return false; // na espera, uma vez por quarta
+  if ((AGENTE && !esp) || !Store.master || MOBILE || (!esp && !document.querySelector(".app")) || document.querySelector(".modal-bg") || Date.now() > hojeAs("20:00")) return false;
   const lote = loteQuarta(); if (!lote.length) return false;
-  telaAgente(lote, true); return true;
+  PC.quarta = hoje(); telaAgente(lote, true); return true;
 }
 setInterval(() => {
-  if (AGENTE?.ate && Date.now() > AGENTE.ate) return lockNow(); // ninguém veio enviar: tranca
+  if (AGENTE?.ate && Date.now() > AGENTE.ate) { if (!AGENTE.pronto) PC.contar({ st: "parado" }); return PC.espera ? telaEspera() : lockNow(); } // ninguém veio enviar: tranca
   if (Store.master && Date.now() >= hojeAs("17:55") && Date.now() - ultUso > 5 * 60000) prepararQuarta();
+  if (Store.master && PC.quer() && !AGENTE && Date.now() - ultUso > 10 * 60000 && document.querySelector(".app") && !document.querySelector(".modal-bg") && State.view !== "avaliacao") telaEspera();
+  PC.bater(); PC.redesenhar();
 }, 30000);
 const listaConfirmar = consAmanha => consAmanha.length ? `<div class="msgs">${consAmanha.map((c, i) => { const ok = c.status !== "aguardando", env = c.p.msgs?.["confirmacao:" + c.id]; return `<div class="msg"><div class="who">${avatar(c.p)}<div style="flex:1;min-width:0"><b>${esc(c.p.nome)}</b><small>${hm(c.hora)} · ${TIPOS[c.tipo]?.[0]}${env && !ok ? " · mensagem enviada" : ""}</small></div>
-          ${ok ? `<span class="chip ok">${CONS_ST[c.status][0]}</span>` : `<button class="btn sm wa ic" data-cfw="${i}" title="Enviar no WhatsApp">${icon("whats")}</button><button class="btn ghost sm" data-cfok="${i}">${icon("check")} Confirmou</button>`}</div>
-          ${ok ? "" : `<p>${esc(montarMsg("confirmacao", c.p, c))}</p>`}</div>`; }).join("")}</div>` : '<div class="empty" style="padding:26px 10px">Nenhuma consulta marcada para amanhã.</div>';
+          ${ok ? `<span class="chip ok">${CONS_ST[c.status][0]}</span>` : `${c.p.semMsg ? '<span class="chip">não recebe mensagens</span>' : `<button class="btn sm wa ic" data-cfw="${i}" title="Enviar no WhatsApp">${icon("whats")}</button>`}<button class="btn ghost sm" data-cfok="${i}">${icon("check")} Confirmou</button>`}</div>
+          ${ok || c.p.semMsg ? "" : `<p>${esc(montarMsg("confirmacao", c.p, c))}</p>`}</div>`; }).join("")}</div>` : '<div class="empty" style="padding:26px 10px">Nenhuma consulta marcada para amanhã.</div>';
 function ligarConfirmar(el, consAmanha) {
   el.querySelectorAll("[data-cfw]").forEach(b => (b.onclick = () => { const c = consAmanha[+b.dataset.cfw]; abrirWhats("confirmacao", c.p, c, "confirmacao:" + c.id); setTimeout(renderShell, 400); }));
   el.querySelectorAll("[data-cfok]").forEach(b => (b.onclick = async () => { const c = consAmanha[+b.dataset.cfok]; c.p.consultas.find(x => x.id === c.id).status = "confirmada"; await Store.savePatient(c.p); toast("Consulta confirmada."); renderShell(); }));
@@ -2599,19 +2607,20 @@ function ligarRespostas(el) {
 /* aba Mensagens: confirmação de consultas + as três categorias de quarta, com envio manual ou pelo agente */
 VIEWS.mensagens = el => {
   const fila = filaQuarta(), cat = ["semanal", "marcar", "voltar", "lista"].includes(State.param?.tab) ? State.param.tab : "confirmar", conf = consultasAmanha(), listaQ = State.patients.filter(podeQuarta).sort((a, b) => a.nome.localeCompare(b.nome)), nLista = listaQ.filter(p => p.quarta).length, xs = fila.itens.filter(x => x.grupo === cat), falta = xs.filter(x => !x.feito), feitas = xs.filter(x => x.feito);
-  const cong = State.patients.filter(congelado).sort((a, b) => a.nome.localeCompare(b.nome)).map(p => ({ p, i: conviteInfo(p, fila.data) }));
+  const cong = State.patients.filter(p => congelado(p) && !p.semMsg).sort((a, b) => a.nome.localeCompare(b.nome)).map(p => ({ p, i: conviteInfo(p, fila.data) }));
   const linha = x => `<div class="who line" style="flex-wrap:wrap">${avatar(x.p)}<div style="flex:1;min-width:170px"><b>${esc(x.p.nome)}</b><small>${x.info}</small></div>${btnAbord(x.p)}${x.feito ? '<span class="chip ok">enviada</span>' : `<button class="btn sm wa ic" data-sem="${x.p.id}" title="Ver mensagem e enviar">${icon("whats")}</button><button class="btn ghost sm ic" data-semok="${x.p.id}" title="Marcar como enviada">${icon("check")}</button>`}</div>`;
   const linhaC = ({ p, i }) => `<div class="who line" style="flex-wrap:wrap">${avatar(p)}<div style="flex:1;min-width:150px"><b>${esc(p.nome)}</b><small>${i.ini ? `congelado desde ${fmtDate(i.ini)}` : "sem data de congelamento"}${i.ult ? ` · último convite em ${fmtDate(i.ult.em)}` : ""}</small></div>${i.vez ? "" : btnAbord(p)}
       <span class="chip ${i.parado ? "" : i.pend ? "warn" : i.ult?.resp === "sim" ? "ok" : ""}">${i.parado === "sair" ? "não quer receber" : i.parado ? "parado: 2 sem resposta" : i.pend ? "aguardando resposta" : i.ult?.resp === "sim" ? "respondeu" : i.semResp ? "1 sem resposta" : i.ult ? "convites retomados" : "nenhum convite ainda"}</span>
       ${i.parado ? `<button class="btn ghost sm" data-cv="voltar|${p.id}">Voltar a convidar</button>` : `${i.pend ? `<button class="btn ghost sm" data-cv="sim|${p.id}">Respondeu</button><button class="btn ghost sm" data-cv="nao|${p.id}">Não respondeu</button>` : ""}<button class="btn ghost sm" data-cv="sair|${p.id}">Não quer receber</button>`}</div>`;
   el.innerHTML = `<div class="card fade"><div class="card-h" style="flex-wrap:wrap"><div><span class="label">${fila.aberta ? "Fila aberta" : "Próxima fila"} · ${diaExtenso(fila.data)}</span><h3 style="margin-top:4px">${fila.falta.length ? `${fila.falta.length} para enviar` : "Tudo enviado"} <span class="muted">· ${fila.itens.length - fila.falta.length} de ${fila.itens.length}</span></h3></div>
-      <div class="row-c" style="flex-wrap:wrap;gap:8px">${fila.falta.length ? `<button class="btn ${fila.aberta ? "accent" : "ghost"}" id="mqM">${icon("whats")} Fazer manualmente</button>` : ""}${MOBILE ? "" : `<button class="btn ghost" id="mqA">Ativar agente</button>`}</div></div></div>
+      <div class="row-c" style="flex-wrap:wrap;gap:8px">${fila.falta.length ? `<button class="btn ${fila.aberta ? "accent" : "ghost"}" id="mqM">${icon("whats")} Fazer manualmente</button>` : ""}${MOBILE && !Nuvem.ativada() ? "" : `<button class="btn ghost" id="mqA">Ativar agente</button>`}</div></div>${PC.linha()}</div>${PC.card()}
     <div class="tabs" style="margin:16px 0"><button data-cat="confirmar" class="${cat === "confirmar" ? "on" : ""}">Confirmar consultas${conf.some(c => c.status === "aguardando") ? ` (${conf.filter(c => c.status === "aguardando").length})` : ""}</button>${ORDEM_Q.map(g => { const n = fila.falta.filter(x => x.grupo === g).length; return `<button data-cat="${g}" class="${g === cat ? "on" : ""}">${CAT_Q[g][0]}${n ? ` (${n})` : ""}</button>`; }).join("")}<button data-cat="lista" class="${cat === "lista" ? "on" : ""}">Toda quarta, 18h${nLista ? ` (${nLista})` : ""}</button></div>
     ${cat === "lista" ? `<div class="card fade"><div class="card-h"><h3>Quem recebe toda quarta às 18h</h3><button class="btn ghost sm" id="lqT" style="flex:none">${nLista === listaQ.length ? "Desmarcar todos" : "Marcar todos"}</button></div>
       <label class="ap-ck" style="align-items:flex-start;margin-bottom:10px"><input type="checkbox" id="lqA" ${State.config?.autoQuarta ? "checked" : ""}><span><b>Programar toda quarta, 18h.</b> Abra a Central na quarta e deixe a aba aberta. Quando você parar de usar, ela entra na tela do agente e espera as 18h. Desligado, você inicia pelo botão Ativar agente.</span></label>
       ${listaQ.map(p => `<div class="who line" style="flex-wrap:wrap"><label class="who" style="flex:1;min-width:190px;cursor:pointer"><input type="checkbox" data-lq="${p.id}" ${p.quarta ? "checked" : ""}>${avatar(p)}<div style="flex:1;min-width:0"><b>${esc(p.nome)}</b><small>${[congelado(p) ? "congelado" : "", foneWa(p.telefone) ? "" : "sem WhatsApp no cadastro", p.sexo ? "" : "sem sexo no cadastro"].filter(Boolean).join(" · ")}</small></div></label>${p.sexo ? "" : `<select class="ta" style="width:auto;padding:6px 10px;font-size:13px" data-sx="${p.id}" title="Sexo no cadastro"><option value="">Sexo…</option><option value="M">Masculino</option><option value="F">Feminino</option></select>`}<input class="ta" style="width:130px;padding:6px 10px;font-size:13px" data-ap="${p.id}" value="${esc(p.apelido || "")}" placeholder="Chamar de…" maxlength="30" title="Apelido usado nas mensagens informais">${btnAbord(p)}</div>`).join("") || '<div class="empty" style="padding:18px 10px">Nenhum paciente ativo ou congelado.</div>'}</div>` : cat === "confirmar" ? `<div class="card fade"><div class="card-h"><p class="muted" style="margin:0;font-size:13px">Consultas de amanhã, ${diaExtenso(addDays(hoje(), 1))}. É a mesma lista do Início. O agente pode enviar na véspera e às 9h do dia.</p><button class="btn ghost sm" id="mqT" style="flex:none">Editar textos</button></div>${listaConfirmar(conf)}</div>${cardDuvidas()}${cardRespostas()}
     ${conf.length ? `<div class="card fade" style="margin-top:16px"><div class="card-h"><h3>Jeito de falar</h3></div>${conf.map(c => `<div class="who line" style="flex-wrap:wrap">${avatar(c.p)}<div style="flex:1;min-width:150px"><b>${esc(c.p.nome)}</b></div>${btnAbord(c.p)}</div>`).join("")}</div>` : ""}` : `<div class="card fade"><div class="card-h"><p class="muted" style="margin:0;font-size:13px">${{ semanal: "Ativos que consultaram no mês ou já têm horário marcado.", marcar: `Ativos sem consulta no mês, sem horário marcado e há ${DIAS_COBRAR} dias ou mais da última.`, voltar: `Um convite por mês, a partir de ${DIAS_CONVITE} dias de congelamento. Para depois de ${MAX_SEM_RESPOSTA} seguidos sem resposta.` }[cat]}</p><button class="btn ghost sm" id="mqT" style="flex:none">Editar textos</button></div>
       ${falta.map(linha).join("") || `<div class="empty" style="padding:18px 10px">${xs.length ? "Todos já receberam ✓" : "Ninguém para enviar nesta quarta."}</div>`}${feitas.map(linha).join("")}</div>`}
+    ${cat === "lista" ? `<div class="card fade" id="nmC" style="margin-top:16px"><div class="card-h"><h3>Não recebem mensagens</h3></div><p class="muted" style="margin:0 0 10px;font-size:13px">Ficam fora de tudo: quarta, confirmação, convites e agente.</p>${State.patients.filter(p => p.semMsg).map(p => `<div class="who line">${avatar(p)}<b style="flex:1;min-width:0">${esc(p.nome)}</b><button class="btn ghost sm" data-nm="${p.id}">Voltar a enviar</button></div>`).join("")}<select class="ta" id="nmA" style="width:auto;max-width:100%;margin-top:10px"><option value="">Adicionar paciente…</option>${State.patients.filter(p => !p.semMsg).map(p => `<option value="${p.id}">${esc(p.nome)}</option>`).join("")}</select></div>` : ""}
     ${cat === "voltar" && cong.length ? `<div class="card fade" style="margin-top:16px"><div class="card-h"><h3>Todos os congelados</h3></div>${cong.map(linhaC).join("")}</div>` : ""}`;
   ligarConfirmar(el, conf);
   const achar = id => State.patients.find(p => p.id === id);
@@ -2619,6 +2628,8 @@ VIEWS.mensagens = el => {
   const on = $(".tabs .on", el); on.parentElement.scrollLeft = on.offsetLeft - 40;
   if ($("#mqT", el)) $("#mqT", el).onclick = () => go("config");
   if (cat === "lista") {
+    $("#nmA", el).onchange = e => e.target.value && semMensagem(achar(e.target.value), true);
+    el.querySelectorAll("[data-nm]").forEach(b => (b.onclick = () => semMensagem(achar(b.dataset.nm), false)));
     $("#lqA", el).onchange = async e => {
       if (e.target.checked && !confirm("O WhatsApp não permite automação em conta comum e pode bloquear o número. O agente também vai ver as conversas que aparecerem na tela. Ligar mesmo assim?")) return (e.target.checked = false);
       State.config.autoQuarta = e.target.checked; await Store.saveConfig(State.config); toast(e.target.checked ? "Ligado para toda quarta, 18h." : "Desligado.");
@@ -2632,6 +2643,7 @@ VIEWS.mensagens = el => {
   ligarRespostas(el);
   if ($("#mqM", el)) $("#mqM", el).onclick = () => abrirFila();
   if ($("#mqA", el)) $("#mqA", el).onclick = revisarAgente;
+  PC.ligarBotoes();
   el.querySelectorAll("[data-sem]").forEach(b => (b.onclick = () => abrirFila(b.dataset.sem)));
   el.querySelectorAll("[data-semok]").forEach(b => (b.onclick = async () => {
     const x = fila.itens.find(x => x.p.id === b.dataset.semok);
@@ -2639,7 +2651,8 @@ VIEWS.mensagens = el => {
     b.disabled = true; const t = textosDe(x); await marcarQuarta(x, fila.chave, t.i, t.sumido); renderShell();
   }));
   el.querySelectorAll("[data-ab]").forEach(b => (b.onchange = async () => {
-    const p = achar(b.dataset.ab); p.abordagem = b.value; await Store.savePatient(p); renderShell();
+    const p = achar(b.dataset.ab); if (b.value === "nao") return semMensagem(p, true);
+    delete p.semMsg; p.abordagem = b.value; await Store.savePatient(p); renderShell();
     if (b.value === "personalizada" && !temTextos(p)) editarTextos(p);
   }));
   el.querySelectorAll("[data-cv]").forEach(b => (b.onclick = async () => {
@@ -2654,8 +2667,135 @@ VIEWS.mensagens = el => {
    segura os horários programados e guarda o que foi enviado; quem age no WhatsApp Web é o Claude no Chrome. */
 const AG_MAX = 20, AG_PAUSA = [120, 300], HORA_VESPERA = "18:00", HORA_MANHA = "09:00";
 const agHoje = n => { let a = {}; try { a = JSON.parse(localStorage.getItem("gf-agente")) || {}; } catch {} if (a.dia !== hoje()) a = { dia: hoje(), n: 0 }; if (n) { a.n += n; localStorage.setItem("gf-agente", JSON.stringify(a)); } return a.n; };
+/* ============================================================
+   CELULAR → PC
+   O celular grava um pedido trancado em u/<uid>/pc/cmd; o PC, em espera, pega e abre a tela do agente.
+     vivo = { em, st }  sinal do PC a cada 45 s (st: livre | uso)
+     cmd  = { box, em } pedido do celular (some quando o PC pega)
+     ag   = { id, st, total, falta, ok, gf, prox, em } andamento, só números
+   ============================================================ */
+const PC = {
+  espera: false, vivo: null, ag: null, dif: 0, _bat: 0, quarta: "",
+  quer: () => !MOBILE && localStorage.getItem("gf-espera") === "1" && Nuvem.ativada(),
+  agora() { return Date.now() + this.dif; },
+  online() { return !!this.vivo && this.agora() - this.vivo.em < 150000; },
+  ouvir() { // chamado quando a nuvem conecta
+    const on = (k, f) => Nuvem._unsub.push(FB.onValue(Nuvem.ref("pc/" + k), s => f(s.val())));
+    Nuvem._unsub.push(FB.onValue(FB.ref(Nuvem.db, ".info/serverTimeOffset"), s => (this.dif = s.val() || 0)));
+    on("vivo", v => { this.vivo = v; this.redesenhar(); }); on("ag", v => { this.ag = v; this.redesenhar(); });
+    if (!MOBILE) { on("cmd", v => v && this.receber(v)); this.bater(true); }
+  },
+  gravar(k, v) { if (Nuvem.on) FB.set(Nuvem.ref("pc/" + k), v && { ...v, em: FB.serverTimestamp() }).catch(e => console.warn("pc", e)); },
+  bater(ja) { if (MOBILE || !this.quer() || !Nuvem.on || (!ja && Date.now() - this._bat < 40000)) return; this._bat = Date.now(); this.gravar("vivo", { st: AGENTE?.espera ? "livre" : "uso" }); },
+  contar(x) { if (!MOBILE && this.quer()) this.gravar("ag", { ...(x.id ? {} : this.ag), ...x }); },
+  ativo() { return !!this.ag && ["aguardando", "pronto", "enviando"].includes(this.ag.st); },
+  motivo() { // por que o celular não pode mandar agora ("" = pode)
+    if (!Nuvem.on || !Nuvem.online) return "O celular está sem conexão com a nuvem.";
+    if (!this.online()) return "Ele está desligado, sem internet ou com a Central fechada. No computador, abra a Central, entre com a senha e clique em <b>Deixar o PC esperando</b>, na aba Mensagens.";
+    if (this.ativo()) return "Já existe um envio em andamento. Espere terminar ou clique em Parar no aviso do Início.";
+    return this.vivo.st === "livre" ? "" : "A Central está em uso no computador. Lá, clique em <b>Deixar o PC esperando</b>, na aba Mensagens, ou espere 10 minutos sem mexer.";
+  },
+  async mandar(lote, prog) {
+    const id = crypto.randomUUID(), uidDe = i => State.patients.find(p => p.id === i)?.uid;
+    if (this.motivo()) return revisarAgente();
+    const box = JSON.stringify(await aesEnc(Store.master, enc.encode(JSON.stringify({ id, lote: lote.map(x => ({ ...x, pid: uidDe(x.pid) })) }))));
+    try { await FB.set(Nuvem.ref("pc/cmd"), { box, em: FB.serverTimestamp() }); } catch { return toast("Não consegui falar com a nuvem. Nada foi enviado."); }
+    modal('<div id="pcM"><h2>Falando com o computador…</h2><p class="sub">Isso leva alguns segundos.</p></div>', (m, fechar) => {
+      const t0 = Date.now(), t = setInterval(async () => {
+        if (this.ag?.id === id) {
+          clearInterval(t);
+          $("#pcM", m).innerHTML = prog ? `<h2>Programado no computador</h2><p class="sub">A tarefa agendada do Claude faz o envio na hora. Deixe o computador ligado, com o Claude e o Chrome abertos. Se ele sair do ar, aparece um aviso aqui no Início.</p><div class="actions"><button class="btn accent" id="k">Entendi</button></div>`
+            : `<h2>O computador está pronto</h2><p class="sub">Agora chame o Claude:<br>1. Toque em Copiar pedido.<br>2. Abra o app Claude, comece uma tarefa nova, cole e envie.<br>O andamento aparece aqui no Início.</p><div class="actions"><button class="btn ghost" id="k">Fechar</button><button class="btn accent" id="c">Copiar pedido</button></div>`;
+          $("#k", m).onclick = fechar; if ($("#c", m)) $("#c", m).onclick = () => navigator.clipboard.writeText(pedidoAgente(false)).then(() => toast("Pedido copiado."), () => toast("Não consegui copiar."));
+        } else if (Date.now() - t0 > 20000) {
+          clearInterval(t); await FB.remove(Nuvem.ref("pc/cmd")).catch(() => {});
+          $("#pcM", m).innerHTML = `<h2>O computador não respondeu</h2><p class="sub">Nada foi enviado. Veja se ele está ligado e com a Central em espera, e tente de novo.</p><div class="actions"><button class="btn accent" id="k">Entendi</button></div>`; $("#k", m).onclick = fechar;
+        }
+      }, 400);
+    });
+  },
+  async parar() {
+    const box = JSON.stringify(await aesEnc(Store.master, enc.encode(JSON.stringify({ parar: this.ag?.id }))));
+    try { await FB.set(Nuvem.ref("pc/cmd"), { box, em: FB.serverTimestamp() }); toast("Pedido de parada enviado."); } catch { toast("Não consegui falar com a nuvem."); }
+  },
+  async receber(v) { // no PC
+    if (!this.quer()) return;
+    let o; try { o = JSON.parse(dec.decode(await aesDec(Store.master, JSON.parse(v.box)))); } catch { return; }
+    const velho = this.agora() - v.em > 60000;
+    if (!o.parar && !velho && !AGENTE?.espera) return; // em uso: o celular avisa que não houve resposta
+    await FB.remove(Nuvem.ref("pc/cmd")).catch(() => {});
+    if (velho) return;
+    if (o.parar) { if (AGENTE?.fim && this.ag?.id === o.parar) AGENTE.fim(); return; }
+    await Nuvem._proc; if (!AGENTE?.espera) return;
+    const lote = o.lote.map(x => ({ ...x, pid: State.patients.find(p => p.uid === x.pid || (p._alias || []).includes(x.pid))?.id })).filter(x => x.pid && (!x.cid || State.patients.find(p => p.id === x.pid).consultas?.some(c => c.id === x.cid)));
+    if (lote.length) telaAgente(lote, false, o.id);
+  },
+  /* aviso para o celular */
+  aviso() {
+    if (!MOBILE || !Nuvem.on) return "";
+    const a = this.ag, on = this.online(), n = a?.falta, ms = n === 1 ? "1 mensagem" : `${n} mensagens`;
+    if (this.ativo()) {
+      if (!on) return `O computador saiu do ar com ${ms} na lista. Ligue o computador e deixe a Central em espera, ou envie na mão.`;
+      if (a.st !== "aguardando" && this.agora() - a.em > 12 * 60000) return `O computador está ligado, mas o Claude ${a.st === "pronto" ? "ainda não começou" : "parou no meio"}. Falta${n === 1 ? "" : "m"} ${ms}.`;
+    } else if (!on && Date.now() > hojeAs("17:00")) { const q = loteQuarta().length; if (q) return Date.now() < hojeAs(HORA_QUARTA) ? "O computador não está pronto para o envio das 18h. Ligue e deixe a Central em espera." : `O computador estava fora do ar às 18h. ${q === 1 ? "1 mensagem não saiu" : `${q} mensagens não saíram`}.`; }
+    return "";
+  },
+  card() {
+    if (!MOBILE) return ""; const av = this.aviso(), a = this.ag, on = this.ativo();
+    if (!av && !on) return '<div id="pcC"></div>';
+    const txt = av || (a.st === "aguardando" ? `Programado para ${new Date(a.prox).toLocaleString("pt-BR", { weekday: "long", hour: "2-digit", minute: "2-digit" })}.` : a.st === "pronto" ? "Pronto. Falta chamar o Claude." : "Enviando agora.");
+    return `<div id="pcC"><div class="card" style="margin:16px 0;${av ? "border:1.5px solid var(--amber)" : ""}"><div class="card-h"><h3>${av ? "Aviso do computador" : "Agente no computador"}</h3>${on ? `<span class="chip ${av ? "warn" : "ok"}">${a.total - a.falta} de ${a.total}</span>` : ""}</div><p style="margin:0 0 12px">${txt}</p>
+      ${on ? `<button class="btn ghost sm" id="${this.online() ? "pcP" : "pcV"}">${this.online() ? "Parar" : "Ok, vi"}</button>` : ""}${a?.st === "pronto" ? ' <button class="btn ghost sm" id="pcK">Copiar pedido</button>' : ""}</div></div>`;
+  },
+  linha() {
+    if (!Nuvem.ativada()) return "";
+    if (MOBILE) { const ok = !this.motivo(); return `<p class="muted" id="pcL" style="margin:10px 0 0;font-size:13px"><span class="chip ${ok ? "ok" : this.online() ? "warn" : ""}">${ok ? "PC pronto" : this.online() ? "PC ocupado" : "PC fora do ar"}</span></p>`; }
+    return `<div class="row-c" style="flex-wrap:wrap;gap:8px;margin-top:10px"><button class="btn ghost sm" id="pcE">Deixar o PC esperando</button><small class="muted" style="flex:1;min-width:200px">Para ativar o agente pelo celular.${this.quer() ? ' Ligado: entra sozinho após 10 minutos parado. <button class="link" id="pcD">Desligar</button>' : ""}</small></div>`;
+  },
+  redesenhar() { const c = $("#pcC"), l = $("#pcL"); if (c) c.outerHTML = this.card(); if (l) l.outerHTML = this.linha(); if (c) this.ligarBotoes(); },
+  ligarBotoes() {
+    const b = (i, f) => { if ($(i)) $(i).onclick = f; };
+    b("#pcE", () => { localStorage.setItem("gf-espera", "1"); telaEspera(); });
+    b("#pcD", () => { localStorage.removeItem("gf-espera"); if (Nuvem.on) FB.remove(Nuvem.ref("pc/vivo")).catch(() => {}); renderShell(); });
+    b("#pcP", () => this.parar()); b("#pcV", () => FB.remove(Nuvem.ref("pc/ag")).catch(() => {}));
+    b("#pcK", () => navigator.clipboard.writeText(pedidoAgente(false)).then(() => toast("Pedido copiado."), () => toast("Não consegui copiar.")));
+  },
+};
+/* PC destrancado por dentro, sem mostrar nenhum dado; para voltar à Central, pede a senha */
+function telaEspera() {
+  clearInterval(tAgente); clearTimeout(idleTimer); PC.espera = true; AGENTE = { prog: true, espera: true };
+  root().innerHTML = `<div class="gate ag-tela"><div class="gate-card"><span class="label">Tela do agente</span><h2>Esperando o celular</h2><p>Ative o agente pela Central no celular. Deixe esta aba aberta e o computador ligado, sem suspender.</p><p class="muted">Agente: nada para fazer agora, encerre.</p><button class="btn ghost" id="agV">Voltar à Central</button></div></div>`;
+  $("#agV").onclick = lockNow; PC.bater(true); try { navigator.wakeLock?.request("screen").catch(() => {}); } catch {}
+}
+/* ?agente=1: o Claude só enxerga as abas que ele abre. Esta aba repete a tela do agente e devolve os cliques; não tem senha nem dados */
+const canalAg = !MOBILE && self.BroadcastChannel ? new BroadcastChannel("gf-agente") : null, ESPELHO = !!canalAg && /[?&]agente=1\b/.test(location.search);
+const CLIQUES_AG = /^(\[data-ar=[a-z]+\]|#agI|#agX)$/;
+if (canalAg && !ESPELHO) {
+  let ult = ""; const manda = f => { const t = document.querySelector(".ag-tela"), h = t && AGENTE ? t.outerHTML : ""; if (f || h !== ult) canalAg.postMessage({ h: (ult = h) }); };
+  new MutationObserver(() => manda()).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  canalAg.onmessage = ({ data: d }) => {
+    if (d.oi) return AGENTE && manda(true);
+    if (!d.clique || !AGENTE || !CLIQUES_AG.test(d.clique) || (d.de !== ult && d.clique !== "#agX")) return; // só vale para a tela que o agente estava vendo
+    if ($("#agR") && d.txt != null) $("#agR").value = String(d.txt).slice(0, 240);
+    document.querySelector(".ag-tela " + d.clique)?.click();
+  };
+}
+function espelho() {
+  const nada = () => { atual = ""; root().innerHTML = '<div class="gate ag-tela"><div class="gate-card"><h2>A Central está fechada</h2><p>Nenhuma tela do agente aberta neste computador. Agente: pare e avise o Gabriel.</p></div></div>'; };
+  let atual = "", t = setTimeout(nada, 4000);
+  root().innerHTML = '<div class="gate ag-tela"><div class="gate-card"><h2>Procurando a Central…</h2></div></div>';
+  canalAg.onmessage = ({ data: d }) => {
+    if (d.h == null) return; clearTimeout(t); if (!d.h) return nada();
+    atual = d.h; root().innerHTML = d.h; root().querySelectorAll("#agV,#agP").forEach(b => b.remove());
+    root().querySelectorAll("[data-ar],#agI,#agX").forEach(b => (b.onclick = () => {
+      const r = b.dataset.ar, txt = $("#agR")?.value.trim(); if ((r === "duv" || r === "neg") && !txt) return toast("Copie a resposta do paciente no campo antes.");
+      root().querySelectorAll("button").forEach(x => (x.disabled = true)); canalAg.postMessage({ clique: r ? `[data-ar=${r}]` : "#" + b.id, txt, de: atual });
+    }));
+  };
+  canalAg.postMessage({ oi: 1 });
+}
 const pedidoAgente = prog => (prog ? "Tarefa agendada da minha Central, para rodar neste computador.\n\n" : "Vamos começar agora. Se a tela mostrar \"Pronto para o agente\", clique em \"Começar\".\n\n") + PEDIDO_AGENTE;
-const PEDIDO_AGENTE = `Você vai me ajudar a enviar mensagens que eu já revisei. No meu Chrome está aberta a "Tela do agente" da minha Central. Se a tela disser "Aguardando horário", não há nada para fazer agora: encerre. Se ela pedir senha ou não estiver aberta, pare e me avise. Siga só o que está nela, um paciente por vez:
+const PEDIDO_AGENTE = `Você vai me ajudar a enviar mensagens que eu já revisei. A aba atual do Chrome já deve ser a "Tela do agente" da minha Central; se não for, abra https://gabriellfariass.github.io/consultorio/?agente=1 no Chrome do meu computador. Se a tela disser "Aguardando horário" ou "Esperando o celular", não há nada para fazer agora: encerre. Se ela disser que a Central está fechada ou pedir senha, pare e me avise. Siga só o que está nela, um paciente por vez:
 
 1. Abra o link da conversa mostrado na tela, no WhatsApp Web, e confira se o número é o mesmo.
 2. Olhe só as últimas mensagens dessa conversa. Se a tela perguntar se a pessoa respondeu à mensagem anterior, marque a resposta. Se não der para ter certeza, clique em "Precisa do Gabriel".
@@ -2670,7 +2810,7 @@ Pare e me avise se aparecer QR code, aviso ou bloqueio do WhatsApp, erro na Cent
 /* confirmações que faltam: véspera (só quem não confirmou) e manhã do dia */
 function filaConfirma() {
   const H = hoje(), am = addDays(H, 1), agora = new Date().toTimeString().slice(0, 5);
-  const cs = todasConsultas().filter(c => ["aguardando", "confirmada"].includes(c.status)).sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
+  const cs = todasConsultas().filter(c => !c.p.semMsg && ["aguardando", "confirmada"].includes(c.status)).sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
   return {
     vespera: cs.filter(c => c.data === am && c.status === "aguardando" && !c.p.msgs?.["confirmacao:" + c.id]),
     resp: cs.filter(c => (c.data === am || (c.data === H && c.hora > agora)) && c.status === "aguardando" && c.p.msgs?.["confirmacao:" + c.id] && !respWpp(c)),
@@ -2680,6 +2820,7 @@ function filaConfirma() {
 const MSG_CONF = { resp: ["Ler respostas das confirmações", ""], vespera: ["Confirmar na véspera", "confirmacao"], manha: ["Confirmar no dia", "manha"] };
 
 function revisarAgente() {
+  if (MOBILE && PC.motivo()) return modal(`<h2>O computador não está pronto</h2><p class="sub">${PC.motivo()}</p><div class="actions"><button class="btn accent" id="k">Entendi</button></div>`, (m, x) => ($("#k", m).onclick = x));
   const { falta } = filaQuarta(), cf = filaConfirma(), H = hoje();
   const gr = [
     ["quarta", "Mensagens de quarta", falta.filter(x => !semRetorno(x)).map(x => ({ tipo: "quarta", x, p: x.p, info: x.info, chip: CAT_Q[x.grupo] }))],
@@ -2721,22 +2862,23 @@ function revisarAgente() {
       if (!lote.length) return toast("Escreva o texto de pelo menos um paciente.");
       if (prog() && !lote.some(x => x.em)) return toast("Escolha um horário que ainda não passou, ou use Iniciar agora.");
       try { await navigator.clipboard.writeText(pedidoAgente(prog())); } catch { /* o botão "Copiar pedido" da tela resolve */ }
-      fechar(); telaAgente(lote);
+      fechar(); if (MOBILE) return PC.mandar(lote, prog()); telaAgente(lote);
     };
   });
 }
 
-function telaAgente(lote, auto) {
+function telaAgente(lote, auto, remoto) {
   const total = lote.length, prog = auto || lote.some(x => x.em > Date.now()), res = { ok: [], gf: [], num: [], tarde: [], conf: [], canc: [] };
-  AGENTE = { prog, ate: prog ? Math.max(Date.now(), ...lote.map(x => x.em)) + 3 * 3600000 : 0 }; armIdle();
+  const id = remoto || crypto.randomUUID(); AGENTE = { prog: prog || PC.espera, ate: prog || PC.espera ? Math.max(Date.now(), ...lote.map(x => x.em)) + 3 * 3600000 : 0 }; armIdle();
+  const contar = (st, x) => PC.contar({ id, st, total, falta: lote.length, ok: res.ok.length, gf: res.gf.length, ...x });
   const nome = id => State.patients.find(p => p.id === id)?.nome || "";
   // só o necessário fica na página: nada de lista de pacientes, financeiro ou prontuário
   const tela = h => { root().innerHTML = `<div class="gate ag-tela"><div class="gate-card"><span class="label">Tela do agente · ${total - lote.length} de ${total}</span>${h}</div></div>`; if ($("#agX")) $("#agX").onclick = fim; };
   const parar = '<button class="btn ghost" id="agX">Parar</button>';
-  const sair = () => { AGENTE = null; clearInterval(tAgente); prog ? lockNow() : (armIdle(), go("mensagens")); };
+  const sair = () => { clearInterval(tAgente); if (PC.espera) return telaEspera(); AGENTE = null; prog ? lockNow() : (armIdle(), go("mensagens")); };
   const fim = () => {
-    clearInterval(tAgente); const li = (t, ids) => ids.length ? `<p><b>${t}:</b> ${ids.map(id => esc(nome(id))).join(", ")}</p>` : "";
-    tela(`<h2>${lote.length ? "Agente parado" : "Lote concluído"}</h2><p>${res.ok.length} mensage${res.ok.length === 1 ? "m enviada" : "ns enviadas"}.</p>${li("Confirmadas na agenda", res.conf)}${li("Canceladas na agenda", res.canc)}${li("Precisam de você", res.gf)}${li("Número não abriu", res.num)}${li("Passou da hora ou mudou", res.tarde)}<p class="muted">Quem não recebeu continua na fila.${prog ? " Ao voltar, a Central pede a senha." : ""}</p><button class="btn accent" id="agV">Voltar à Central</button>`);
+    clearInterval(tAgente); contar(lote.length ? "parado" : "fim"); AGENTE.fim = null; AGENTE.ate = PC.espera ? Date.now() + 2 * 60000 : AGENTE.ate; AGENTE.pronto = true; const li = (t, ids) => ids.length ? `<p><b>${t}:</b> ${ids.map(id => esc(nome(id))).join(", ")}</p>` : "";
+    tela(`<h2>${lote.length ? "Agente parado" : "Lote concluído"}</h2><p>${res.ok.length} mensage${res.ok.length === 1 ? "m enviada" : "ns enviadas"}.</p>${li("Confirmadas na agenda", res.conf)}${li("Canceladas na agenda", res.canc)}${li("Precisam de você", res.gf)}${li("Número não abriu", res.num)}${li("Passou da hora ou mudou", res.tarde)}<p class="muted">Quem não recebeu continua na fila.${PC.espera ? " A tela volta a esperar o celular sozinha." : prog ? " Ao voltar, a Central pede a senha." : ""}</p><button class="btn accent" id="agV">${PC.espera ? "Voltar à espera" : "Voltar à Central"}</button>`);
     $("#agV").onclick = sair;
   };
   const esperar = (ate, titulo, corpo) => {
@@ -2752,8 +2894,10 @@ function telaAgente(lote, auto) {
     return c && (it.tipo !== "manha" || c.data === hoje()) && it.hora === c.data + c.hora && { p: c.p, c };
   };
   lote.forEach(it => { if (it.cid) { const c = State.patients.find(p => p.id === it.pid)?.consultas.find(c => c.id === it.cid); it.hora = c.data + c.hora; } });
+  AGENTE.fim = fim;
   const passo = () => {
     const it = lote[0]; if (!it) return fim();
+    contar(it.em > Date.now() ? "aguardando" : "enviando", { prox: it.em || 0 });
     if (it.em > Date.now()) return esperar(it.em, "Aguardando horário", `<p>Próximo envio: <b>${new Date(it.em).toLocaleString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</b> · ${lote.length} na lista.</p><p class="muted">Deixe esta aba aberta, o computador ligado e o WhatsApp Web conectado. Agente: nada para fazer agora, encerre.</p><p class="muted"><b>Só na primeira vez:</b> no aplicativo Claude deste computador, crie uma tarefa agendada para ${horasT()}, com a opção de usar este computador, e cole o pedido (botão abaixo).</p><div class="row-c"><button class="btn ghost" id="agP">Copiar pedido</button>${parar}</div>`), copiar();
     if (it.tipo !== "resp" && agHoje() >= AG_MAX) return fim();
     const a = conferir(it); if (!a) { const st = State.patients.find(p => p.id === it.pid)?.consultas?.find(c => c.id === it.cid); if (!(st && ((it.tipo !== "manha" && st.status === "confirmada") || respWpp(st) === "nao"))) res.tarde.push(it.pid); lote.shift(); return passo(); }
@@ -2799,6 +2943,7 @@ function telaAgente(lote, auto) {
   };
   const copiar = () => { if ($("#agP")) $("#agP").onclick = () => navigator.clipboard.writeText(pedidoAgente(prog)).then(() => toast("Pedido copiado."), () => toast("Não consegui copiar.")); };
   if (lote[0].em > Date.now()) return passo();
+  contar("pronto");
   tela(`<h2>Pronto para o agente</h2><p>1. Abra o Claude no Chrome nesta aba.<br>2. Cole o pedido (já copiado) e envie.<br>3. Acompanhe pela tela. Para interromper, clique em Parar aqui ou no painel do Claude.</p><p class="muted">Agente: clique em Começar.</p><div class="row-c"><button class="btn accent" id="agI">Começar</button><button class="btn ghost" id="agP">Copiar pedido</button>${parar}</div>`);
   $("#agI").onclick = passo; copiar();
 }
@@ -2807,6 +2952,7 @@ function mensagensHoje() {
   const H = hoje(), cfg = State.config || {}, out = [];
   const ja = (p, k) => p.msgs?.[k];
   for (const p of State.patients) {
+    if (p.semMsg) continue;
     for (const c of p.consultas || []) {
       const d = diffDays(H, c.data);
       if (c.status === "aguardando" && d >= 0 && d <= 2 && d !== 1 && !ja(p, "confirmacao:" + c.id)) out.push({ tipo: "confirmacao", p, c, chave: "confirmacao:" + c.id, quando: c.data + c.hora });
@@ -3240,7 +3386,7 @@ VIEWS.home = el => {
   el.innerHTML = `
     <div class="h-top fade"><div><span class="label">${dataLonga}</span><h1 class="metal">${saudacao().replace(/^./, x => x.toUpperCase())}, Gabriel</h1><p>${frase}${frase2}</p></div>
       <div class="h-act"><button class="btn ghost" id="hTar">${icon("tarefas")} Nova tarefa</button><button class="btn ghost" id="hPac">${icon("pacientes")} Novo paciente</button><button class="btn" id="hMarcar">${icon("mais")} Marcar consulta</button></div></div>
-    ${cardDuvidas()}
+    ${cardDuvidas()}${PC.card()}
 
     <div class="hk fade">
       <div class="card inv hk-c" id="hAg"><span class="label">Atendimentos hoje</span><b data-count="${doDia.length}">${doDia.length}</b><small>${prox ? `próximo às ${hm(prox.hora)} · ${esc(primeiroNome(prox.p.nome))}` : doDia.length ? "todos já passaram" : "dia livre"}</small></div>
@@ -3292,6 +3438,7 @@ VIEWS.home = el => {
   el.querySelectorAll("[data-qp]").forEach(r => (r.onclick = e => { if (!e.target.closest("button")) go("paciente", r.dataset.qp); }));
   if ($("#qdMais", el)) $("#qdMais", el).onclick = e => { State.quadroAberto = $("#hQuadro", el).classList.toggle("ab"); e.target.textContent = State.quadroAberto ? "Mostrar menos" : `Ver os ${qd.sem.length + qd.marc.length} do quadro`; };
   ligarConfirmar(el, consAmanha); ligarRespostas(el);
+  PC.ligarBotoes();
   $("#hFila", el).onclick = () => go("mensagens", { tab: "semanal" });
   el.querySelectorAll("[data-cat]").forEach(r => (r.onclick = () => go("mensagens", { tab: r.dataset.cat })));
   el.querySelectorAll("[data-c]").forEach(r => (r.onclick = e => { if (e.target.closest("button")) return; const p = State.patients.find(x => x.id === r.dataset.p); consultaForm({ ...p.consultas.find(c => c.id === r.dataset.c) }, p); }));
@@ -4311,6 +4458,7 @@ const Nuvem = {
     this._unsub.push(FB.onChildAdded(itens, ch), FB.onChildChanged(itens, ch),
       FB.onChildRemoved(itens, s2 => { delete this.rh[s2.key]; }),
       FB.onValue(this.ref("cofre"), s3 => this.cofreMudou(s3.val())));
+    PC.ouvir();
     this.estado = "ok"; this.status(); this.agendarConferir(10);
   },
   agendarProcessar() { clearTimeout(this._tProc); this._tProc = setTimeout(() => this.processar(), 250); },
