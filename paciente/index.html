@@ -247,7 +247,7 @@ nav button.on svg{stroke:var(--ac)}
   <div class="top"><h1 class="h" style="font-size:28px">sua dieta</h1><span class="chip" id="dAtual"></span></div>
   <div class="refsel" id="refsel" role="tablist"></div>
   <div id="refbox"></div>
-  <p class="muted" style="text-align:center;margin-top:6px">Toque num alimento para ver as trocas.</p>
+  <p class="muted" style="text-align:center;margin-top:6px">Toque em um alimento para ver as trocas.</p>
 </section>
 
 <!-- EVOLUÇÃO -->
@@ -437,7 +437,7 @@ function dietaR(){const refs=DADOS.dieta?.refs||[];$('#dAtual').textContent=DADO
   $('#refbox').innerHTML=`<div class="card"><div class="row" style="margin-bottom:8px"><div class="sp"><div class="m">${esc(r.hora)}</div><h2 class="h" style="font-size:24px;margin-top:3px">${esc(r.nome)}</h2></div></div>
    ${r.ops.length>1?`<div class="seg" style="margin:8px 0 6px">${r.ops.map((_,k)=>`<button class="${k===oi?'on':''}" onclick="OPS[${REF}]=${k};dietaR()">Opção ${k+1}</button>`).join('')}</div>`:''}
    ${o.itens.map((it,ii)=>`<button class="item" onclick="trocas(${REF},${oi},${ii})"><div class="sp"><div class="n">${esc(it.n)}</div><div class="q">${esc(it.q)}</div></div>${it.s&&it.s.length?`<span class="tr">${it.s.length} ${it.s.length>1?'trocas':'troca'}</span>`:''}</button>`).join('')}
-   ${(o.notas||[]).map(n=>`<div class="nota"><b>${esc(n.t)}:</b> ${esc(n.x)}</div>`).join('')}</div>
+   ${(o.notas||[]).map(n=>`<div class="nota"><b>${esc(n.t.charAt(0).toUpperCase()+n.t.slice(1))}:</b> ${esc(n.x)}</div>`).join('')}</div>
    <button class="btn l" onclick="marcar(${REF});ir('inicio')">${feitas().includes(REF)?'Desmarcar refeição':'Marcar como feita'}</button>`;
   const el=$('#refsel .chip.on');if(el)el.scrollIntoView({inline:'center',block:'nearest'})}
 function trocas(ri,oi,ii){const r=DADOS.dieta.refs[ri],it=r.ops[oi].itens[ii];
