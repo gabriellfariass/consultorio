@@ -2508,14 +2508,31 @@ function editarTextos(p) {
 }
 /* resposta à confirmação lida no WhatsApp: c.wpp = { s: "ok" | "duvida" | "desfeito", dh, em }. Vale só para aquela data e hora */
 const respWpp = c => (c.wpp && c.wpp.dh === c.data + c.hora ? c.wpp.s : "");
-async function marcarWpp(p, cid, s) {
-  const c = p.consultas.find(c => c.id === cid); c.wpp = { s, dh: c.data + c.hora, em: hoje() };
+async function marcarWpp(p, cid, s, txt) {
+  const c = p.consultas.find(c => c.id === cid); c.wpp = { s, dh: c.data + c.hora, em: hoje(), ...(txt ? { txt } : {}) };
   if (s === "ok") c.status = "confirmada"; else if (s === "desfeito" && c.status === "confirmada") c.status = "aguardando";
   await Store.savePatient(p);
 }
+const duvidas = () => todasConsultas().filter(c => c.data >= hoje() && respWpp(c) === "duvida" && c.status === "aguardando").sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
+const avisosWpp = () => State.patients.filter(p => p.avisoWpp);
+const btnResp = (c, s, l, cls = "ghost") => `<button class="btn ${cls} sm" data-rw="${s}|${c.p.id}|${c.id}">${l}</button>`;
+/* o que o agente não resolveu sozinho: topo do Início e aba Mensagens */
+function cardDuvidas() {
+  const cs = duvidas(), av = avisosWpp(), n = cs.length + av.length;
+  const abrir = p => `<button class="btn sm wa ic" data-abw="${p.id}" title="Abrir conversa">${icon("whats")}</button>`;
+  return n ? `<div class="card fade" id="hDuv" style="margin-top:16px;border:1.5px solid var(--amber)"><div class="card-h"><h3>Respostas que precisam de você</h3><span class="chip warn">${n}</span></div>
+    ${cs.map(c => `<div class="who line" style="flex-wrap:wrap">${avatar(c.p)}<div style="flex:1;min-width:190px"><b>${esc(c.p.nome)}</b><small>consulta ${diaExtenso(c.data)}, ${hm(c.hora)}</small>${c.wpp.txt ? `<div style="margin-top:4px;overflow-wrap:anywhere">“${esc(c.wpp.txt)}”</div>` : ""}</div>${abrir(c.p)}${btnResp(c, "ok", "Confirmar", "accent")}${btnResp(c, "desfeito", "Deixar pendente")}</div>`).join("")}
+    ${av.map(p => `<div class="who line" style="flex-wrap:wrap">${avatar(p)}<div style="flex:1;min-width:190px"><b>${esc(p.nome)}</b><small>o agente não enviou em ${fmtDate(p.avisoWpp)}: veja a conversa</small></div>${abrir(p)}<button class="btn ghost sm" data-avok="${p.id}">Resolvido</button></div>`).join("")}</div>` : "";
+}
 function cardRespostas() {
-  const cs = todasConsultas().filter(c => c.data >= hoje() && ((respWpp(c) === "ok" && c.status === "confirmada") || (respWpp(c) === "duvida" && c.status === "aguardando"))).sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
-  return cs.length ? `<div class="card fade" style="margin-top:16px"><div class="card-h"><h3>Respostas lidas no WhatsApp</h3></div>${cs.map(c => { const d = respWpp(c) === "duvida", b = (s, l) => `<button class="btn ghost sm" data-rw="${s}|${c.p.id}|${c.id}">${l}</button>`; return `<div class="who line" style="flex-wrap:wrap">${avatar(c.p)}<div style="flex:1;min-width:150px"><b>${esc(c.p.nome)}</b><small>${diaExtenso(c.data)}, ${hm(c.hora)}</small></div><span class="chip ${d ? "warn" : "ok"}">${d ? "resposta para você ver" : "confirmada na agenda"}</span>${d ? b("ok", "Confirmou") + b("desfeito", "Dispensar aviso") : b("desfeito", "Desfazer")}</div>`; }).join("")}</div>` : "";
+  const cs = todasConsultas().filter(c => c.data >= hoje() && respWpp(c) === "ok" && c.status === "confirmada").sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
+  return cs.length ? `<div class="card fade" style="margin-top:16px"><div class="card-h"><h3>Confirmadas pelo WhatsApp</h3></div>${cs.map(c => `<div class="who line" style="flex-wrap:wrap">${avatar(c.p)}<div style="flex:1;min-width:150px"><b>${esc(c.p.nome)}</b><small>${diaExtenso(c.data)}, ${hm(c.hora)}</small></div><span class="chip ok">confirmada na agenda</span>${btnResp(c, "desfeito", "Desfazer")}</div>`).join("")}</div>` : "";
+}
+function ligarRespostas(el) {
+  const achar = id => State.patients.find(p => p.id === id);
+  el.querySelectorAll("[data-rw]").forEach(b => (b.onclick = async () => { const [s, pid, cid] = b.dataset.rw.split("|"); b.disabled = true; await marcarWpp(achar(pid), cid, s); toast(s === "ok" ? "Confirmada na agenda." : "Continua aguardando confirmação."); renderShell(); }));
+  el.querySelectorAll("[data-abw]").forEach(b => (b.onclick = () => abrirConversa(foneWa(achar(b.dataset.abw).telefone), "", localStorage.getItem("gf-whats") || "web")));
+  el.querySelectorAll("[data-avok]").forEach(b => (b.onclick = async () => { const p = achar(b.dataset.avok); delete p.avisoWpp; await Store.savePatient(p); renderShell(); }));
 }
 /* aba Mensagens: confirmação de consultas + as três categorias de quarta, com envio manual ou pelo agente */
 VIEWS.mensagens = el => {
@@ -2529,7 +2546,7 @@ VIEWS.mensagens = el => {
       <div class="row-c" style="flex-wrap:wrap;gap:8px">${fila.falta.length ? `<button class="btn ${fila.aberta ? "accent" : "ghost"}" id="mqM">${icon("whats")} Fazer manualmente</button>` : ""}${MOBILE ? "" : `<button class="btn ghost" id="mqA">Ativar agente</button>`}</div></div></div>
     <div class="tabs" style="margin:16px 0"><button data-cat="confirmar" class="${cat === "confirmar" ? "on" : ""}">Confirmar consultas${conf.some(c => c.status === "aguardando") ? ` (${conf.filter(c => c.status === "aguardando").length})` : ""}</button>${ORDEM_Q.map(g => { const n = fila.falta.filter(x => x.grupo === g).length; return `<button data-cat="${g}" class="${g === cat ? "on" : ""}">${CAT_Q[g][0]}${n ? ` (${n})` : ""}</button>`; }).join("")}<button data-cat="proprios" class="${cat === "proprios" ? "on" : ""}">Textos próprios</button></div>
     ${cat === "proprios" ? `<div class="card fade"><div class="card-h"><p class="muted" style="margin:0;font-size:13px">Pacientes que recebem textos escritos só para eles, em vez dos padrões.</p><button class="btn ghost sm" id="txN" style="flex:none">${icon("mais")} Escolher paciente</button></div>
-      ${State.patients.filter(temTextos).sort((a, b) => a.nome.localeCompare(b.nome)).map(p => `<div class="who line">${avatar(p)}<div style="flex:1;min-width:0"><b>${esc(p.nome)}</b><small>${BLOCOS_TX.filter(([, ks]) => ks.some(k => p.textos[k])).map(([l]) => l).join(" · ")}</small></div><button class="btn ghost sm" data-tx="${p.id}">Editar</button></div>`).join("") || '<div class="empty" style="padding:18px 10px">Nenhum paciente com texto próprio ainda.</div>'}</div>` : cat === "confirmar" ? `<div class="card fade"><div class="card-h"><p class="muted" style="margin:0;font-size:13px">Consultas de amanhã, ${diaExtenso(addDays(hoje(), 1))}. É a mesma lista do Início. O agente pode enviar na véspera e às 9h do dia.</p><button class="btn ghost sm" id="mqT" style="flex:none">Editar textos</button></div>${listaConfirmar(conf)}</div>${cardRespostas()}
+      ${State.patients.filter(temTextos).sort((a, b) => a.nome.localeCompare(b.nome)).map(p => `<div class="who line">${avatar(p)}<div style="flex:1;min-width:0"><b>${esc(p.nome)}</b><small>${BLOCOS_TX.filter(([, ks]) => ks.some(k => p.textos[k])).map(([l]) => l).join(" · ")}</small></div><button class="btn ghost sm" data-tx="${p.id}">Editar</button></div>`).join("") || '<div class="empty" style="padding:18px 10px">Nenhum paciente com texto próprio ainda.</div>'}</div>` : cat === "confirmar" ? `<div class="card fade"><div class="card-h"><p class="muted" style="margin:0;font-size:13px">Consultas de amanhã, ${diaExtenso(addDays(hoje(), 1))}. É a mesma lista do Início. O agente pode enviar na véspera e às 9h do dia.</p><button class="btn ghost sm" id="mqT" style="flex:none">Editar textos</button></div>${listaConfirmar(conf)}</div>${cardDuvidas()}${cardRespostas()}
     ${conf.length ? `<div class="card fade" style="margin-top:16px"><div class="card-h"><h3>Jeito de falar</h3></div>${conf.map(c => `<div class="who line" style="flex-wrap:wrap">${avatar(c.p)}<div style="flex:1;min-width:150px"><b>${esc(c.p.nome)}</b></div>${btnAbord(c.p)}</div>`).join("")}</div>` : ""}` : `<div class="card fade"><div class="card-h"><p class="muted" style="margin:0;font-size:13px">${{ semanal: "Ativos que consultaram no mês ou já têm horário marcado.", marcar: `Ativos sem consulta no mês, sem horário marcado e há ${DIAS_COBRAR} dias ou mais da última.`, voltar: `Um convite por mês, a partir de ${DIAS_CONVITE} dias de congelamento. Para depois de ${MAX_SEM_RESPOSTA} seguidos sem resposta.` }[cat]}</p><button class="btn ghost sm" id="mqT" style="flex:none">Editar textos</button></div>
       ${falta.map(linha).join("") || `<div class="empty" style="padding:18px 10px">${xs.length ? "Todos já receberam ✓" : "Ninguém para enviar nesta quarta."}</div>`}${feitas.map(linha).join("")}</div>`}
     ${cat === "voltar" && cong.length ? `<div class="card fade" style="margin-top:16px"><div class="card-h"><h3>Todos os congelados</h3></div>${cong.map(linhaC).join("")}</div>` : ""}`;
@@ -2540,7 +2557,7 @@ VIEWS.mensagens = el => {
   if ($("#mqT", el)) $("#mqT", el).onclick = () => go("config");
   if ($("#txN", el)) $("#txN", el).onclick = () => editarTextos();
   el.querySelectorAll("[data-tx]").forEach(b => (b.onclick = () => editarTextos(achar(b.dataset.tx))));
-  el.querySelectorAll("[data-rw]").forEach(b => (b.onclick = async () => { const [s, pid, cid] = b.dataset.rw.split("|"); b.disabled = true; await marcarWpp(achar(pid), cid, s); toast(s === "ok" ? "Confirmada na agenda." : "Voltou para aguardando confirmação."); renderShell(); }));
+  ligarRespostas(el);
   if ($("#mqM", el)) $("#mqM", el).onclick = () => abrirFila();
   if ($("#mqA", el)) $("#mqA", el).onclick = revisarAgente;
   el.querySelectorAll("[data-sem]").forEach(b => (b.onclick = () => abrirFila(b.dataset.sem)));
@@ -2567,7 +2584,7 @@ const PEDIDO_AGENTE = `Você vai me ajudar a enviar mensagens que eu já revisei
 1. Abra o link da conversa mostrado na tela, no WhatsApp Web, e confira se o número é o mesmo.
 2. Olhe só as últimas mensagens dessa conversa. Se a tela perguntar se a pessoa respondeu à mensagem anterior, marque a resposta. Se não der para ter certeza, clique em "Precisa do Gabriel".
 3. Se a última mensagem for da pessoa e estiver sem resposta minha, não envie nada: clique em "Precisa do Gabriel".
-   Se a tela perguntar se a pessoa confirmou a consulta, leia a resposta dela ao pedido de confirmação. Clique em "Confirmou" só se for um sim claro e sem condição ("confirmado", "sim", "ok", "pode deixar"). Se pediu outro horário, fez pergunta, desmarcou ou deu para entender de dois jeitos, clique em "Ficou dúvida". Sem resposta, clique em "Ainda não respondeu". Depois de um "Confirmou", o lembrete do dia pode ser enviado mesmo sem resposta minha.
+   Se a tela perguntar se a pessoa confirmou a consulta, leia a resposta dela ao pedido de confirmação. Clique em "Confirmou" quando for um sim claro: "sim", "confirmado" e variações ("confirmadíssimo"), "claro", "tudo certo", "ok", "fechado", "combinado", "estarei aí" e parecidas, mesmo com erro de digitação, ou só um emoji positivo (👍 ✅ 🙏 👊). Se junto do sim vier pedido de mudança, pergunta ou condição, se for uma negação ("não consigo") ou se der para entender de dois jeitos, copie a resposta sobre a consulta no campo, sem mudar nada, e clique em "Ficou dúvida". Sem resposta, clique em "Ainda não respondeu". Depois de um "Confirmou", o lembrete do dia pode ser enviado mesmo sem resposta minha.
 4. Senão, confira se o texto na caixa é igual ao da tela, envie uma única vez, veja se apareceu na conversa e clique em "Enviei".
 5. Espere a contagem terminar e siga para o próximo.
 
@@ -2665,10 +2682,11 @@ function telaAgente(lote) {
     if (it.tipo === "resp" && !perg) { lote.shift(); return passo(); }
     const sumido = x && x.grupo !== "voltar" && p.acomp?.resp === "nao", texto = sumido && it.texto2 ? it.texto2 : it.texto;
     tela(`<h2>${esc(primeiroNome(p.nome))} · +${f}</h2><p><a href="https://web.whatsapp.com/send?phone=${f}${pend || perg ? "" : `&text=${encodeURIComponent(texto)}`}" target="gfwhats">${pend || perg ? "Abrir a conversa para conferir a resposta" : "Abrir a conversa com o texto pronto"}</a></p>
-      ${perg ? `<p><b>Confirmou a consulta de ${diaExtenso(c.data)}, às ${hm(c.hora)}?</b></p><div class="row-c"><button class="btn ghost" data-ar="conf">Confirmou</button><button class="btn ghost" data-ar="semr">Ainda não respondeu</button><button class="btn ghost" data-ar="duv">Ficou dúvida</button>` : pend ? `<p><b>Respondeu à mensagem de ${fmtDate(ultimaEm(x))}?</b></p><div class="row-c"><button class="btn ghost" data-ar="sim">Respondeu</button><button class="btn ghost" data-ar="nao">Não respondeu</button>` : `<div class="ag-txt">${esc(texto)}</div><div class="row-c"><button class="btn accent" data-ar="ok">Enviei</button>`}
+      ${perg ? `<p><b>Confirmou a consulta de ${diaExtenso(c.data)}, às ${hm(c.hora)}?</b></p><div class="row-c"><button class="btn ghost" data-ar="conf">Confirmou</button><button class="btn ghost" data-ar="semr">Ainda não respondeu</button><button class="btn ghost" data-ar="duv">Ficou dúvida</button><input class="ta" id="agR" maxlength="240" placeholder="Se ficou dúvida: resposta do paciente, copiada igual">` : pend ? `<p><b>Respondeu à mensagem de ${fmtDate(ultimaEm(x))}?</b></p><div class="row-c"><button class="btn ghost" data-ar="sim">Respondeu</button><button class="btn ghost" data-ar="nao">Não respondeu</button>` : `<div class="ag-txt">${esc(texto)}</div><div class="row-c"><button class="btn accent" data-ar="ok">Enviei</button>`}
       <button class="btn ghost" data-ar="gf">Precisa do Gabriel</button><button class="btn ghost" data-ar="num">Número não abriu</button>${parar}</div>`);
     root().querySelectorAll("[data-ar]").forEach(b => (b.onclick = async () => {
-      root().querySelectorAll("button").forEach(o => (o.disabled = true)); const r = b.dataset.ar;
+      const r = b.dataset.ar, txt = $("#agR")?.value.trim(); if (r === "duv" && !txt) return toast("Copie a resposta do paciente no campo antes.");
+      root().querySelectorAll("button").forEach(o => (o.disabled = true));
       try {
         if (r === "sim" || r === "nao") {
           await registrarResposta(x, r); if (!AGENTE) return;
@@ -2676,7 +2694,7 @@ function telaAgente(lote) {
           return passo();
         }
         if (r === "conf" || r === "duv" || r === "semr") {
-          if (r !== "semr") { await marcarWpp(p, it.cid, r === "conf" ? "ok" : "duvida"); res[r === "conf" ? "conf" : "gf"].push(p.id); }
+          if (r !== "semr") { await marcarWpp(p, it.cid, r === "conf" ? "ok" : "duvida", r === "duv" ? txt : ""); res[r === "conf" ? "conf" : "gf"].push(p.id); }
           if (!AGENTE) return;
           if (r === "duv" || it.tipo === "resp") lote.shift(); else it.perg = true;
           return passo();
@@ -2686,6 +2704,7 @@ function telaAgente(lote) {
           else { (p.msgs ||= {})[`${MSG_CONF[it.tipo][1]}:${it.cid}`] = hoje(); await Store.savePatient(p); }
           agHoje(1);
         }
+        if (r === "gf") { p.avisoWpp = hoje(); await Store.savePatient(p); }
         res[r].push(p.id);
       } catch (e) { return tela(`<h2>Não consegui salvar</h2><p>${esc(e.message || String(e))}</p><p>Pare aqui e avise o Gabriel.</p>${parar}`); }
       if (!AGENTE) return;
@@ -3137,6 +3156,7 @@ VIEWS.home = el => {
   el.innerHTML = `
     <div class="h-top fade"><div><span class="label">${dataLonga}</span><h1 class="metal">${saudacao().replace(/^./, x => x.toUpperCase())}, Gabriel</h1><p>${frase}${frase2}</p></div>
       <div class="h-act"><button class="btn ghost" id="hTar">${icon("tarefas")} Nova tarefa</button><button class="btn ghost" id="hPac">${icon("pacientes")} Novo paciente</button><button class="btn" id="hMarcar">${icon("mais")} Marcar consulta</button></div></div>
+    ${cardDuvidas()}
 
     <div class="hk fade">
       <div class="card inv hk-c" id="hAg"><span class="label">Atendimentos hoje</span><b data-count="${doDia.length}">${doDia.length}</b><small>${prox ? `próximo às ${hm(prox.hora)} · ${esc(primeiroNome(prox.p.nome))}` : doDia.length ? "todos já passaram" : "dia livre"}</small></div>
@@ -3186,7 +3206,7 @@ VIEWS.home = el => {
   $("#hFin", el).onclick = () => $("#hQuadro", el).scrollIntoView({ behavior: "smooth", block: "start" });
   el.querySelectorAll("[data-qm]").forEach(b => (b.onclick = e => { e.stopPropagation(); consultaForm({ data: H }, State.patients.find(x => x.id === b.dataset.qm)); }));
   el.querySelectorAll("[data-qp]").forEach(r => (r.onclick = e => { if (!e.target.closest("button")) go("paciente", r.dataset.qp); }));
-  ligarConfirmar(el, consAmanha);
+  ligarConfirmar(el, consAmanha); ligarRespostas(el);
   $("#hFila", el).onclick = () => go("mensagens", { tab: "semanal" });
   el.querySelectorAll("[data-cat]").forEach(r => (r.onclick = () => go("mensagens", { tab: r.dataset.cat })));
   el.querySelectorAll("[data-c]").forEach(r => (r.onclick = e => { if (e.target.closest("button")) return; const p = State.patients.find(x => x.id === r.dataset.p); consultaForm({ ...p.consultas.find(c => c.id === r.dataset.c) }, p); }));
