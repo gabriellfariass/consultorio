@@ -2520,7 +2520,7 @@ const btnResp = (c, s, l, cls = "ghost") => `<button class="btn ${cls} sm" data-
 function cardDuvidas() {
   const cs = duvidas(), av = avisosWpp(), n = cs.length + av.length;
   const abrir = p => `<button class="btn sm wa ic" data-abw="${p.id}" title="Abrir conversa">${icon("whats")}</button>`;
-  return n ? `<div class="card fade" id="hDuv" style="margin-top:16px;border:1.5px solid var(--amber)"><div class="card-h"><h3>Respostas que precisam de você</h3><span class="chip warn">${n}</span></div>
+  return n ? `<div class="card fade" id="hDuv" style="margin:16px 0;border:1.5px solid var(--amber)"><div class="card-h"><h3>Respostas que precisam de você</h3><span class="chip warn">${n}</span></div>
     ${cs.map(c => `<div class="who line" style="flex-wrap:wrap">${avatar(c.p)}<div style="flex:1;min-width:190px"><b>${esc(c.p.nome)}</b><small>consulta ${diaExtenso(c.data)}, ${hm(c.hora)}</small>${c.wpp.txt ? `<div style="margin-top:4px;overflow-wrap:anywhere">“${esc(c.wpp.txt)}”</div>` : ""}</div>${abrir(c.p)}${btnResp(c, "ok", "Confirmar", "accent")}${btnResp(c, "desfeito", "Deixar pendente")}</div>`).join("")}
     ${av.map(p => `<div class="who line" style="flex-wrap:wrap">${avatar(p)}<div style="flex:1;min-width:190px"><b>${esc(p.nome)}</b><small>o agente não enviou em ${fmtDate(p.avisoWpp)}: veja a conversa</small></div>${abrir(p)}<button class="btn ghost sm" data-avok="${p.id}">Resolvido</button></div>`).join("")}</div>` : "";
 }
