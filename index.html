@@ -158,6 +158,7 @@ table.t{width:100%;border-collapse:collapse}
 table.t th{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
 table.t td{padding:12px;border-bottom:1px solid var(--line)}
 table.t tr:last-child td{border-bottom:0}
+.ct .chip b{font-size:13px;font-variant-numeric:tabular-nums}.ct-n{display:block;margin-top:3px;font-size:11px;color:var(--muted)}
 table.t tr.click{cursor:pointer;transition:background .12s} table.t tr.click:hover td{background:var(--card2)}
 td.r,th.r{text-align:right}
 .toolbar{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
@@ -564,6 +565,17 @@ body.mod-aberto{overflow:hidden}
   .view-pacientes table.t th:nth-child(n+3),.view-pacientes table.t td:nth-child(n+3){display:none}
   .view-pacientes table.t th:nth-child(2),.view-pacientes table.t td:nth-child(2){display:none}
   .view-pacientes table.t th:nth-child(3),.view-pacientes table.t td:nth-child(3){display:table-cell;text-align:right}
+  /* nome à esquerda; plano e contagem empilhados à direita */
+  .view-pacientes table.t,.view-pacientes table.t tbody{display:block}
+  .view-pacientes table.t tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-bottom:1px solid var(--line)}
+  .view-pacientes table.t tr:last-child{border-bottom:0}
+  .view-pacientes table.t td,.view-pacientes table.t th{border-bottom:0}
+  .view-pacientes table.t td:first-child{grid-row:1/3}
+  .view-pacientes table.t td:nth-child(3){display:block;padding-bottom:3px;max-width:172px}
+  .view-pacientes table.t td:nth-child(3) .chip+.chip{margin-top:3px}
+  .view-pacientes .who b,.view-pacientes .who small{overflow-wrap:anywhere}
+  .view-pacientes table.t .chip{font-size:10.5px;padding:3px 8px}
+  .view-pacientes table.t td:nth-child(4){display:block;padding-top:3px;text-align:right}
   .tf{gap:10px;padding:12px 14px}.tf .acts{display:none}.tf .tt b{font-size:14.5px}.tf .cd{padding:4px 9px;font-size:11.5px}
   .tf-new{grid-template-columns:1fr 1fr!important}.tf-new>:first-child{grid-column:span 2}
   .mais .tema span{display:inline}
@@ -1628,8 +1640,8 @@ const VIEWS = {
     const draw = () => {
       const q = $("#q", el).value.trim().toLowerCase();
       const ps = State.patients.filter(p => p.nome.toLowerCase().includes(q));
-      $("#list", el).innerHTML = ps.length ? `<table class="t"><tr><th>Nome</th><th>Idade</th><th>Plano</th><th>Próxima consulta</th><th>Última avaliação</th></tr>
-        ${ps.map(p => { const l = lastEval(p), px = proxima(p); return `<tr class="click" data-id="${p.id}"><td>${quem(p)}</td><td>${ageAt(p.nascimento) ?? "—"}</td><td>${chipPlano(p)}${chipModalidade(p)}</td><td>${px ? `${fmtDate(px.data)} <span class="muted">${hm(px.hora)}</span>` : '<span class="muted">—</span>'}</td><td>${l ? fmtDate(l.data) : '<span class="chip warn">sem avaliação</span>'}</td></tr>`; }).join("")}</table>`
+      $("#list", el).innerHTML = ps.length ? `<table class="t"><tr><th>Nome</th><th>Idade</th><th>Plano</th><th>Consultas</th><th>Próxima consulta</th><th>Última avaliação</th></tr>
+        ${ps.map(p => { const l = lastEval(p), px = proxima(p); return `<tr class="click" data-id="${p.id}"><td>${quem(p)}</td><td>${ageAt(p.nascimento) ?? "—"}</td><td>${chipPlano(p)}${chipModalidade(p)}</td><td>${chipContagem(p)}</td><td>${px ? `${fmtDate(px.data)} <span class="muted">${hm(px.hora)}</span>` : '<span class="muted">—</span>'}</td><td>${l ? fmtDate(l.data) : '<span class="chip warn">sem avaliação</span>'}</td></tr>`; }).join("")}</table>`
         : `<div class="empty">${State.patients.length ? "Ninguém encontrado." : "Nenhum paciente cadastrado ainda."}</div>`;
       el.querySelectorAll("tr[data-id]").forEach(r => (r.onclick = () => go("paciente", r.dataset.id)));
     };
@@ -2336,6 +2348,23 @@ const atendida = c => c.status === "realizada" || (passou(c) && ["aguardando", "
 const valorDe = (c, p) => c.valor != null && c.valor !== "" ? +c.valor : (p.plano?.tipo === "gratuidade" ? 0 : +(p.plano?.valor || 0));
 const proxima = p => consultasDe(p).find(c => !passou(c) && !["cancelada", "faltou"].includes(c.status));
 const ultima = p => consultasDe(p).filter(atendida).at(-1);
+/* contagem do plano (feitas/total). Total: avulsa 1, mensal 1, trimestral 3, semestral 6, gratuidade 3; falta e cancelada não contam */
+function contagemPlano(p) {
+  const pl = p.plano, feitas = (p.consultas || []).filter(atendida), tipo = PLANOS[pl?.tipo];
+  if (!tipo) return { n: feitas.length, aviso: "falta o plano" };
+  if (pl.tipo === "avulsa") return { n: proxima(p) ? 0 : Math.min(1, feitas.length), total: 1 }; // cada avulsa é uma conta nova
+  const total = pl.tipo === "gratuidade" ? 3 : tipo[1], n = feitas.filter(c => !pl.inicio || c.data >= pl.inicio).length;
+  if (pl.inicio) return { n, total };
+  // sem início não dá para separar os ciclos: só vale como contagem do plano se couber nele
+  return { n, total: n <= total ? total : null, aviso: "falta o início do plano" };
+}
+function chipContagem(p) {
+  const { n, total, aviso } = contagemPlano(p), nota = aviso ? `<small class="ct-n">${aviso}</small>` : "";
+  if (!total) return `<div class="ct"><span class="chip">${n} feita${n === 1 ? "" : "s"}</span>${nota}</div>`;
+  const r = total - n, txt = r < 0 ? "passou do plano" : r === 0 ? "acabou" : r === 1 ? "resta 1" : `restam ${r}`;
+  const cor = p.plano.status !== "ativo" ? "" : r <= 0 ? "bad" : r === 1 && n ? "warn" : "ok";
+  return `<div class="ct"><span class="chip ${cor}"><b>${n}/${total}</b> ${txt}</span>${nota}</div>`;
+}
 function tipoSugerido(p) { return (p.consultas || []).some(c => !["cancelada", "faltou"].includes(c.status)) ? "retorno" : "consulta"; }
 
 /* ---------- financeiro ---------- */
