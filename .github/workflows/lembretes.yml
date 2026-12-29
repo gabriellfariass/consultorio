@@ -1,8 +1,8 @@
 name: Lembretes do app do paciente
 on:
   schedule:
-    # 8h às 20h40 em Brasília, a cada 20 min e fora da hora cheia: o GitHub pula muitos disparos, e quem decide o que enviar é o enviar.mjs
-    - cron: "7,27,47 11-23 * * *"
+    # 6h às 22h47 em Brasília, a cada 20 min e fora da hora cheia: o GitHub pula muitos disparos, e quem decide o que enviar é o enviar.mjs
+    - cron: "7,27,47 0,1,9-23 * * *"
   workflow_dispatch:
 permissions:
   contents: read

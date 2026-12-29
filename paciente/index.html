@@ -420,7 +420,11 @@ async function sClear(){const d=await idb();return new Promise(r=>{const t=d.tra
 const url=p=>CFG.db+'/'+p+'.json'+(CFG.ns?('?ns='+CFG.ns):'');
 let S=null,DADOS=null,NO=null,ES=null;
 async function lerNo(pid){const r=await fetch(url('pac/'+pid),{cache:'no-store'});if(r.status===401||r.status===403)return {negado:true};if(!r.ok)throw new Error('rede '+r.status);const j=await r.json();if(!j||j.ativo!==true||!j.box)return {negado:true};return {no:j}}
-async function aplicarNo(no){NO=no;DADOS=await decifra(S.key,no.box);localStorage.setItem('gfp-cache',JSON.stringify(no.box));await receberMarcas();render();enviarMarcas()}
+async function aplicarNo(no){NO=no;DADOS=await decifra(S.key,no.box);localStorage.setItem('gfp-cache',JSON.stringify(no.box));await receberMarcas();render();enviarMarcas();registraAcesso()}
+/* pac/<pid>/visto = {em:último acesso,c:controle de água ligado}: é o "acessou o app" da Central. No máximo 1 por hora com a tela aberta */
+let VISTO=0;
+function registraAcesso(ja){if(!S||document.visibilityState!=='visible'||(!ja&&Date.now()-VISTO<3600e3))return;VISTO=Date.now();
+  fetch(url('pac/'+S.pid+'/visto'),{method:'PUT',body:JSON.stringify({em:{'.sv':'timestamp'},c:!!metaAgua()&&leL('gfp-agua',true)!==false})}).catch(()=>{VISTO=0})}
 function ouvir(){if(ES)ES.close();if(!window.EventSource)return;ES=new EventSource(url('pac/'+S.pid));
   const recarrega=async()=>{try{const r=await lerNo(S.pid);if(r.negado)return bloquear();await aplicarNo(r.no)}catch(e){}};
   ES.addEventListener('put',recarrega);ES.addEventListener('patch',recarrega);
@@ -428,7 +432,7 @@ function ouvir(){if(ES)ES.close();if(!window.EventSource)return;ES=new EventSour
   ES.onerror=async()=>{if(ES&&ES.readyState===2){try{const r=await lerNo(S.pid);if(r.negado)bloquear()}catch(e){}}}}
 async function bloquear(){if(ES){ES.close();ES=null}const z=DADOS?.whats||CFG.whats;S=null;DADOS=null;NO=null;localStorage.removeItem('gfp-cache');localStorage.removeItem('gfp-notas');await sClear();
   $('#nav').classList.remove('on');$('#zapP').href='https://wa.me/'+(z||'');telas('pausado')}
-async function sair(){const k=localStorage.getItem('gfp-push');if(S&&k){fetch(url('pac/'+S.pid+'/push/'+k),{method:'DELETE'}).catch(()=>{});localStorage.removeItem('gfp-push')}if(ES){ES.close();ES=null}S=null;DADOS=null;localStorage.removeItem('gfp-cache');await sClear();$('#nav').classList.remove('on');telas('entrada')}
+async function sair(){VISTO=0;const k=localStorage.getItem('gfp-push');if(S&&k){fetch(url('pac/'+S.pid+'/push/'+k),{method:'DELETE'}).catch(()=>{});localStorage.removeItem('gfp-push')}if(ES){ES.close();ES=null}S=null;DADOS=null;localStorage.removeItem('gfp-cache');await sClear();$('#nav').classList.remove('on');telas('entrada')}
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&S){DIA='';try{const r=await lerNo(S.pid);if(r.negado)return bloquear();await aplicarNo(r.no)}catch(e){}}});
 
 /* ---------- entrada ---------- */
@@ -509,7 +513,7 @@ function aguaR(){const m=metaAgua(),on=!!m&&leL('gfp-agua',true)!==false,q=+leL(
   $('#agua').hidden=!on;$('#swCtrl').classList.toggle('on',on);$('#bCtrl').setAttribute('aria-checked',on);$('#stCtrl').textContent=m?'Sua meta: '+br(m)+' L por dia':'Disponível depois da sua avaliação com peso';
   $('#aQ').textContent=(q/2).toLocaleString('pt-BR')+' de '+br(m)+' L';$('#agua .bar i').style.width=(m?Math.min(100,50*q/m):0)+'%';$('#aMenos').disabled=!q}
 function beber(x){const k='gfp-l-'+hojeISO(diaSel()),q=Math.max(0,Math.min(20,(+leL(k,0)||0)+x));localStorage.setItem(k,q);agendaEnvio(hojeISO(diaSel()));aguaR();if(x>0&&q===metaAgua()*2)toast('Meta de água completa!')}
-function toggleCtrl(){if(!metaAgua())return toast('A meta aparece depois da sua avaliação com peso');const v=leL('gfp-agua',true)===false;localStorage.setItem('gfp-agua',v);aguaR();toast(v?'Controle de água no seu Início':'Controle de água desligado')}
+function toggleCtrl(){if(!metaAgua())return toast('A meta aparece depois da sua avaliação com peso');const v=leL('gfp-agua',true)===false;localStorage.setItem('gfp-agua',v);aguaR();registraAcesso(true);toast(v?'Controle de água no seu Início':'Controle de água desligado')}
 /* trocas escolhidas valem só hoje; guarda o texto, então some sozinha se a dieta mudar */
 const trocasH=()=>leL('gfp-t-'+hojeISO(),{});
 const trocado=(ri,oi,ii)=>{const t=trocasH()[ri+'.'+oi+'.'+ii],it=DADOS.dieta.refs[ri]?.ops[oi]?.itens[ii];return t&&it?.s?.includes(t)?t:null};
