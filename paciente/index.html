@@ -307,7 +307,7 @@ nav button.on svg{stroke:var(--ac)}
   <div class="dia" id="progresso"></div>
   <div class="tl" id="tl"></div>
   <div class="card" id="agua" hidden><div class="sp"><div class="row"><b class="sp">Água</b><span class="small" id="aQ" role="status"></span></div><div class="bar"><i></i></div></div><button id="aMenos" aria-label="Tirar 250 ml" onclick="beber(-.5)">−</button><button aria-label="Somar 250 ml" onclick="beber(.5)">+</button></div>
-  <div class="card row" id="cAviso" hidden><div class="sp"><b>Lembretes no celular</b><div class="muted">Água e retorno da consulta</div></div><button class="chip on" onclick="ativarAvisos()">Ativar</button><button class="chip" aria-label="Agora não" onclick="localStorage.setItem('gfp-avdepois','1');statusNotif()">✕</button></div>
+  <div class="card row" id="cAviso" hidden><div class="sp"><b>Lembretes no celular</b><div class="muted">Água e dia da consulta</div></div><button class="chip on" onclick="ativarAvisos()">Ativar</button><button class="chip" aria-label="Agora não" onclick="localStorage.setItem('gfp-avdepois','1');statusNotif()">✕</button></div>
   <div id="cRetorno"></div>
   <div class="card" id="cRecado" style="display:none"></div>
 </section>
@@ -365,7 +365,7 @@ nav button.on svg{stroke:var(--ac)}
     <div style="height:1px;background:var(--ln);margin:8px 0"></div>
     <button class="row" style="width:100%;background:none;border:0;min-height:48px;text-align:left" onclick="avisosAgua()"><div class="sp"><div style="font-weight:700">Lembrete de água</div><div class="muted" id="stAgua"></div></div><span class="muted" style="font-size:22px">›</span></button>
     <div style="height:1px;background:var(--ln);margin:8px 0"></div>
-    <button class="row" style="width:100%;background:none;border:0;min-height:48px;text-align:left" onclick="ativarAvisos()"><div class="sp"><div style="font-weight:700">Notificações</div><div class="muted" id="stNotif">Água e aviso do retorno</div></div><span class="muted" style="font-size:22px">›</span></button>
+    <button class="row" style="width:100%;background:none;border:0;min-height:48px;text-align:left" onclick="ativarAvisos()"><div class="sp"><div style="font-weight:700">Notificações</div><div class="muted" id="stNotif">Água e dia da consulta</div></div><span class="muted" style="font-size:22px">›</span></button>
   </div>
   <div style="display:grid;gap:10px;margin-top:6px">
     <button class="btn sec" onclick="abrirGuia(0)">Como instalar o app no celular</button>
@@ -422,7 +422,9 @@ async function sClear(){const d=await idb();return new Promise(r=>{const t=d.tra
 const url=p=>CFG.db+'/'+p+'.json'+(CFG.ns?('?ns='+CFG.ns):'');
 let S=null,DADOS=null,NO=null,ES=null;
 async function lerNo(pid){const r=await fetch(url('pac/'+pid),{cache:'no-store'});if(r.status===401||r.status===403)return {negado:true};if(!r.ok)throw new Error('rede '+r.status);const j=await r.json();if(!j||j.ativo!==true||!j.box)return {negado:true};return {no:j}}
-async function aplicarNo(no){NO=no;DADOS=await decifra(S.key,no.box);localStorage.setItem('gfp-cache',JSON.stringify(no.box));await receberMarcas();render();enviarMarcas();registraAcesso()}
+/* a data da consulta vale a do nó pac/<pid>/retorno, que a Central atualiza sozinha; com 10 letras é do formato antigo, sem a hora */
+async function abreCaixa(cx){const d=await decifra(S.key,cx),r=cx.retorno;if(r!=null&&r.length!==10)d.retorno=r.replace(/T$/,'');return d}
+async function aplicarNo(no){NO=no;const cx={...no.box,retorno:no.retorno||''};DADOS=await abreCaixa(cx);localStorage.setItem('gfp-cache',JSON.stringify(cx));await receberMarcas();render();enviarMarcas();registraAcesso()}
 /* pac/<pid>/visto = {em:último acesso,c:controle de água ligado}: é o "acessou o app" da Central. No máximo 1 por hora com a tela aberta */
 let VISTO=0;
 function registraAcesso(ja){if(!S||document.visibilityState!=='visible'||(!ja&&Date.now()-VISTO<3600e3))return;VISTO=Date.now();
@@ -432,10 +434,10 @@ function ouvir(){if(ES)ES.close();if(!window.EventSource)return;ES=new EventSour
   ES.addEventListener('put',recarrega);ES.addEventListener('patch',recarrega);
   ES.addEventListener('cancel',()=>bloquear());
   ES.onerror=async()=>{if(ES&&ES.readyState===2){try{const r=await lerNo(S.pid);if(r.negado)bloquear()}catch(e){}}}}
-async function bloquear(){if(ES){ES.close();ES=null}const z=DADOS?.whats||CFG.whats;S=null;DADOS=null;NO=null;localStorage.removeItem('gfp-cache');localStorage.removeItem('gfp-notas');await sClear();
+async function bloquear(){fecha();if(ES){ES.close();ES=null}const z=DADOS?.whats||CFG.whats;S=null;DADOS=null;NO=null;localStorage.removeItem('gfp-cache');localStorage.removeItem('gfp-notas');await sClear();
   $('#nav').classList.remove('on');$('#zapP').href='https://wa.me/'+(z||'');telas('pausado')}
 async function sair(){VISTO=0;const k=localStorage.getItem('gfp-push');if(S&&k){fetch(url('pac/'+S.pid+'/push/'+k),{method:'DELETE'}).catch(()=>{});localStorage.removeItem('gfp-push')}if(ES){ES.close();ES=null}S=null;DADOS=null;localStorage.removeItem('gfp-cache');await sClear();$('#nav').classList.remove('on');telas('entrada')}
-document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&S){DIA='';try{const r=await lerNo(S.pid);if(r.negado)return bloquear();await aplicarNo(r.no)}catch(e){}}});
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&S){DIA='';try{const r=await lerNo(S.pid);if(r.negado)return bloquear();await aplicarNo(r.no)}catch(e){}avisar()}});
 
 /* ---------- entrada ---------- */
 /* freio: 5 erros seguidos = espera 30 s, depois 1, 2, 4… até 15 min */
@@ -458,7 +460,7 @@ $('#fEntrar').addEventListener('submit',async ev=>{ev.preventDefault();const er=
   catch(e){er.textContent='Sem conexão com a internet. Tente de novo.';er.classList.add('on')}
   finally{b.disabled=false;b.textContent='Entrar'}});
 function entrou(primeira){$('#nav').classList.add('on');ir('inicio');ouvir();concluiAvisos();
-  if(primeira&&!localStorage.getItem('gfp-guia'))abrirGuia(INSTALADO()?1:0)}
+  if(primeira&&!localStorage.getItem('gfp-guia'))abrirGuia(INSTALADO()?1:0);if(primeira)avisar()}
 
 /* ---------- navegação ---------- */
 function telas(id){$$('.tela,#entrada').forEach(e=>e.classList.toggle('on',e.id===id));scrollTo(0,0)}
@@ -485,8 +487,14 @@ function buscaR(){const q=semAc($('#bq').value.trim()),a=[];
 function confete(n){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;navigator.vibrate?.(12);
   for(let i=0;i<n;i++){const e=document.createElement('i'),g=Math.random()*6.28,d=60+Math.random()*130;e.className='conf';e.style.cssText=`left:50%;top:38%;background:${['#C9DB5A','#F6F6F4','#9A9A9C','#A9BC36'][i%4]}`;document.body.append(e);
     e.animate([{transform:'scale(1)',opacity:1},{transform:`translate(${Math.cos(g)*d}px,${Math.sin(g)*d+70}px) rotate(${g*200}deg) scale(.6)`,opacity:0}],{duration:800+Math.random()*500,easing:'cubic-bezier(.1,.8,.3,1)'}).onfinish=()=>e.remove()}}
+/* avisos ao abrir o app: consulta (2 dias antes, véspera e dia) e recado novo, juntos numa folha só. O fechado fica em gfp-a-avisos = {c:dia+consulta,r:recado}: a consulta volta no dia seguinte ou se for remarcada, o recado só se mudar */
+let AVS=null;
+function avisar(){setTimeout(()=>{if(!S||!DADOS||document.querySelector('#guia.on,#folha.on,#atalhos.on,#anotar.on,#bq:focus'))return;
+  const v=leL('gfp-a-avisos',{}),d=diasConsulta(),rc=DADOS.recado,c=d!=null&&d<=2?hojeISO()+' '+DADOS.retorno:'',r=rc?.texto?(rc.data||'')+' '+rc.texto:'',l=[];
+  if(c&&c!==v.c)l.push(consultaH());if(r&&r!==v.r)l.push(recadoH());if(!l.length)return;
+  abre(`<h2 class="h" style="font-size:21px;margin:5px 0 8px">${l.length>1?'seus avisos':'seu aviso'}</h2>${l.map((x,i)=>`<div style="padding:12px 0;${i?'border-top:1px solid var(--ln)':''}">${x}</div>`).join('')}<button class="btn l" style="margin-top:10px" onclick="fecha()">Entendi</button>`);AVS={c:c||v.c,r}},500)}
 function abre(html){$('#fc').innerHTML=html;$('#veu').classList.add('on');$('#folha').classList.add('on')}
-function fecha(){['#veu','#folha','#atalhos'].forEach(x=>$(x).classList.remove('on'));$('#mais1').setAttribute('aria-expanded','false')}
+function fecha(){if(AVS){localStorage.setItem('gfp-a-avisos',JSON.stringify(AVS));AVS=null}['#veu','#folha','#atalhos'].forEach(x=>$(x).classList.remove('on'));$('#mais1').setAttribute('aria-expanded','false')}
 function zap(){const n=DADOS?.whats||CFG.whats;if(!n)return toast('WhatsApp ainda não configurado');window.open('https://wa.me/'+n+'?text='+encodeURIComponent('Oi, Gabriel! '),'_blank')}
 
 /* ---------- tema ---------- */
@@ -564,6 +572,10 @@ function refAtual(){const refs=DADOS.dieta?.refs||[];const m=new Date().getHours
   let i=refs.findIndex((r,ix)=>!f.includes(ix)&&hm(r.hora)+90>=m);return i}
 const falta=h=>{const d=new Date(),x=hm(h)-d.getHours()*60-d.getMinutes();return x>30?'em '+(x>=60?Math.floor(x/60)+'h'+(x%60?String(x%60).padStart(2,'0'):''):x+' min'):'agora'};
 setInterval(()=>{if(DADOS&&document.visibilityState==='visible')homeR()},60000);
+/* dias até a consulta; null = nenhuma ou já passou (1 h de folga para quem atrasa) */
+function diasConsulta(){const rt=DADOS.retorno;if(!rt)return null;const d=Math.round((new Date(rt.slice(0,10)+'T12:00')-new Date(hojeISO()+'T12:00'))/864e5);return d<0||(rt.length>10&&new Date(rt).getTime()+36e5<Date.now())?null:d}
+function consultaH(){const rt=DADOS.retorno,d=diasConsulta();return d==null?'':`<div class="row"><div class="ib" style="background:var(--card2);border:0"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div><div class="sp"><div style="font-weight:700">${d===0?'Sua consulta é hoje':d===1?'Sua consulta é amanhã':'Sua consulta é em '+d+' dias'}</div><div class="muted">${DS[new Date(rt.slice(0,10)+'T12:00').getDay()]}, ${dataBR(rt)}${rt.length>10?' · '+rt.slice(11,16):''}</div></div></div>`}
+const recadoH=()=>`<div class="row" style="align-items:flex-start"><div class="ib" style="background:var(--lima);border:0;color:var(--limaTx);font:800 15px Archivo">gf</div><div class="sp"><div style="font-weight:700">Recado do Gabriel</div><div class="small" style="margin-top:3px;white-space:pre-line;overflow-wrap:anywhere">${esc(DADOS.recado.texto)}</div></div></div>`;
 function homeR(novo=-1){const nome=(DADOS.nome||'').split(' ')[0],hr=new Date().getHours();$('#ola').textContent=(hr<5||hr>=18?'boa noite':hr<12?'bom dia':'boa tarde')+(nome?', '+nome.toLowerCase():'');
   const refs=DADOS.dieta?.refs||[],f=feitas(diaSel()),n=refs.length,k=f.filter(i=>i<n).length;
   $('#sem').innerHTML=[...Array(7)].map((_,i)=>{const a=6-i,x=diaMenos(a),q=feitas(x).filter(z=>z<n).length,on=hojeISO(x)===hojeISO(diaSel());return `<button class="${on?'on':''}" aria-pressed="${on}" aria-label="${a?nomeDia(x):'hoje'}, ${q} de ${n} refeições" onclick="verDia(${a})"><div class="d1">${a?DS[x.getDay()]:'hoje'}</div><div class="d2">${x.getDate()}</div><span class="bp"><i style="width:${n?100*q/n:0}%"></i></span></button>`}).join('');
@@ -572,11 +584,8 @@ function homeR(novo=-1){const nome=(DADOS.nome||'').split(' ')[0],hr=new Date().
   $('#progresso').innerHTML=`<div class="sp"><span class="m">${k===n&&n?'dia completo':px?esc(px.hora)+' · '+falta(px.hora):DIA?'dia passado':'hoje'}</span><div class="h" style="font-size:25px;margin:4px 0 3px">${DIA?nomeDia(diaSel()):k===n&&n?'mandou bem!':px?esc(px.nome):'seu dia'}</div><div style="font-size:13px;color:var(--limaSub)">${DIA&&!k&&n?'Toque nas refeições que você fez':!n?'Sua dieta ainda não foi publicada':sg>1&&!DIA?sg+' dias seguidos':k+' de '+n+' refeições feitas'}</div></div><button class="anB" ${n?'':'hidden'} aria-label="Ver as últimas 4 semanas" onclick="ritmo()"><svg class="anel" viewBox="0 0 96 96" aria-hidden="true">${refs.map((_,i)=>arco(i)).join('')}<text x="48" y="53" text-anchor="middle">${k}</text><text x="48" y="68" text-anchor="middle">de ${n}</text></svg></button>${DIA?`<div class="acoes" style="grid-template-columns:1fr"><button class="btn v2" onclick="verDia(0)">Voltar para hoje</button></div>`:''}${px?`<div class="acoes"><button class="btn v2" onclick="abrirRef(${ag})">Ver refeição</button><button class="btn" onclick="marcar(${ag})">Feita</button></div>`:''}`;
   $('#tl').innerHTML=refs.map((r,i)=>{const fe=f.includes(i);return `<button class="tlr ${fe?'feita':i===ag?'agora':''}" onclick="${fe||DIA?`marcar(${i},DIA)`:`abrirRef(${i})`}" aria-label="${esc(r.hora)}, ${esc(r.nome)}${fe?' (feita, toque para desmarcar)':DIA?' (toque para marcar)':''}"><span class="hr">${esc(r.hora)}</span><span class="sp">${esc(r.nome)}</span>${fe?ck:DIA?'<span class="vz"></span>':'<span class="muted" style="font-size:19px">›</span>'}</button>`}).join('');
   aguaR();
-  // retorno
-  const rt=DADOS.retorno;let h='';if(rt){const dias=Math.round((new Date(rt.slice(0,10)+'T12:00')-new Date(hojeISO()+'T12:00'))/864e5);
-    if(dias>=0)h=`<div class="card row"><div class="ib" style="background:var(--card2);border:0"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div><div class="sp"><div style="font-weight:700">${dias===0?'Seu retorno é hoje':dias===1?'Seu retorno é amanhã':'Retorno em '+dias+' dias'}</div><div class="muted">${dataBR(rt)}${rt.length>10?' · '+rt.slice(11,16):''}</div></div></div>`}
-  $('#cRetorno').innerHTML=h;
-  const rc=DADOS.recado;$('#cRecado').style.display=rc?.texto?'block':'none';if(rc?.texto)$('#cRecado').innerHTML=`<div class="row" style="align-items:flex-start"><div class="ib" style="background:var(--lima);border:0;color:var(--limaTx);font:800 15px Archivo">gf</div><div class="sp"><div style="font-weight:700">Recado do Gabriel</div><div class="small" style="margin-top:3px;white-space:pre-line">${esc(rc.texto)}</div></div></div>`}
+  const ch=consultaH(),rc=DADOS.recado?.texto;$('#cRetorno').innerHTML=ch&&`<div class="card">${ch}</div>`;
+  $('#cRecado').style.display=rc?'block':'none';if(rc)$('#cRecado').innerHTML=recadoH()}
 
 /* dieta: cada refeição é uma página; dedo ou toque deslizam, sem redesenhar a tela */
 let REF=0,OPS={},ALVO=null,DH='';
@@ -692,13 +701,13 @@ function abrirGuia(p){const g=$('#guia');g.classList.add('on');const IOS=GIOS;
     <div class="card" style="margin-top:10px">${pas.map((x,i)=>`<div class="passo" style="${i?'':'border-top:0'}"><span class="nn">${i+1}</span><div><b>${x[0]}</b><span>${x[1]}</span></div></div>`).join('')}</div>
     ${PROMPT&&!IOS?'<button class="btn" onclick="instalar()" style="margin-bottom:10px">Instalar agora</button>':''}
     ${INSTALADO()?'<div class="nota" style="margin-bottom:10px">✓ O app já está instalado neste celular.</div>':''}`,
-   `<div class="gf" style="font-size:48px">gf<b>.</b></div><h1 class="h" style="font-size:28px;margin:22px 0 10px">lembretes<br>no celular</h1><p class="small" style="font-size:16px">Eu te aviso para beber água no intervalo que você escolher em Ajustes, das 8h às 20h, e quando faltar 7 e 2 dias para o seu retorno.</p>
+   `<div class="gf" style="font-size:48px">gf<b>.</b></div><h1 class="h" style="font-size:28px;margin:22px 0 10px">lembretes<br>no celular</h1><p class="small" style="font-size:16px">Eu te aviso para beber água no intervalo que você escolher em Ajustes, das 8h às 20h, e da sua consulta: 7 dias antes, 2 dias antes e no dia.</p>
     ${GIOS&&!INSTALADO()?'<div class="nota" style="margin-top:18px">Abra o app pelo ícone gf. da tela inicial. No primeiro acesso ele já oferece os lembretes, é só um toque.</div>':`<div class="nota" style="margin-top:18px">O celular vai perguntar se pode enviar notificações. Toque em <b>Permitir</b>.</div>
     <div style="display:grid;gap:10px;margin-top:18px"><button class="btn" onclick="ativarAvisos()">Ativar lembretes</button></div>`}`];
   const so=p===1&&INSTALADO(),fim=p===telasG.length-1;
   g.innerHTML=telasG[p]+(so?'<div style="height:10px"></div>':`<div class="dots">${telasG.map((_,i)=>`<i class="${i===p?'on':''}"></i>`).join('')}</div>`)+`<div style="display:grid;gap:10px">${fim?'':`<button class="btn sec" onclick="abrirGuia(${p+1})">Próximo</button>`}<button class="btn sec" onclick="fechaGuia()">${so?'Agora não':fim?'Começar':'Pular'}</button></div>`;g.scrollTop=0}
 function IOSG(v){GIOS=v;abrirGuia(0)}
-function fechaGuia(){$('#guia').classList.remove('on');localStorage.setItem('gfp-guia','1')}
+function fechaGuia(){$('#guia').classList.remove('on');localStorage.setItem('gfp-guia','1');avisar()}
 async function instalar(){if(!PROMPT)return;PROMPT.prompt();await PROMPT.userChoice;PROMPT=null;abrirGuia(1)}
 
 /* ---------- notificações ---------- */
@@ -726,7 +735,7 @@ async function inscreve1(){const s=S;
     if(!r.ok)return 'Não deu para ativar agora';localStorage.setItem('gfp-push',k)}
   catch(e){return 'Não deu para ativar agora'}}
 /* já permitido (voltou dos ajustes, entrou de novo): conclui sozinho, sem toque */
-function concluiAvisos(){if(S&&PODE()&&Notification.permission==='granted'&&!localStorage.getItem('gfp-push'))inscreve().then(er=>{if(!er){if($('#guia').classList.contains('on'))fechaGuia();fecha();toast('Lembretes ativados ✓')}})}
+function concluiAvisos(){if(S&&PODE()&&Notification.permission==='granted'&&!localStorage.getItem('gfp-push'))inscreve().then(er=>{if(!er){if($('#guia').classList.contains('on'))fechaGuia();if(!AVS)fecha();toast('Lembretes ativados ✓')}})}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(DADOS)statusNotif();concluiAvisos()}});
 /* pac/<pid>/agua: false = sem aviso; true ou vazio = 2 em 2 h (como sempre foi); 3 ou 4 = horas */
 const cadaAgua=()=>NO?.agua===false?0:+NO?.agua>1?+NO.agua:2;
@@ -737,9 +746,9 @@ async function mudaAviso(v){if(!S)return;const n=v===2?true:v||false;try{const r
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 (async()=>{try{const pid=await sGet('pid'),key=await sGet('key');
   if(pid&&key){S={pid,key};const cache=localStorage.getItem('gfp-cache');
-    if(cache){try{DADOS=await decifra(key,JSON.parse(cache));NO={box:JSON.parse(cache)};render();entrou(false)}catch(e){}}
+    if(cache){try{DADOS=await abreCaixa(JSON.parse(cache));NO={box:JSON.parse(cache)};render();entrou(false)}catch(e){}}
     try{const r=await lerNo(pid);if(r.negado)return bloquear();await aplicarNo(r.no);if(!$('#nav').classList.contains('on'))entrou(false)}catch(e){if(!DADOS)telas('entrada')}
-    return}}catch(e){}telas('entrada')})();
+    avisar();return}}catch(e){}telas('entrada')})();
 </script>
 </body>
 </html>

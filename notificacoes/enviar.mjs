@@ -1,6 +1,7 @@
 // Lembretes do app do paciente (roda no GitHub Actions, de graça).
-// Água: no intervalo de cada paciente (2, 3 ou 4 h), das 8h às 20h (Brasília). Retorno: 7 e 2 dias antes, no primeiro disparo do dia a partir das 8h.
-// O GitHub pula e atrasa agendamentos, então nada depende da hora exata: avisos/<pid> = {a:último aviso de água, r:dia do último aviso de retorno}
+// Água: no intervalo de cada paciente (2, 3 ou 4 h), das 8h às 20h (Brasília). Consulta: 7 dias antes, 2 dias antes e no dia, no primeiro disparo a partir das 8h.
+// pac/<pid>/retorno = "AAAA-MM-DDTHH:MM" (sem hora marcada termina em T); a Central atualiza sozinha quando a consulta é marcada, remarcada ou cancelada.
+// O GitHub pula e atrasa agendamentos, então nada depende da hora exata: avisos/<pid> = {a:último aviso de água, r:dia e consulta do último aviso de consulta}
 // diz o que já saiu, e cada disparo manda só o que venceu.
 // Avisos do Gabriel (consulta, recado, plano): u/<uid>/av, montado pela Central. Os textos vêm trancados e só o aparelho dele abre; aqui só se veem
 // os horários. avisos/_<uid> = {c:{id: enviado em}, n: hora do último recado avisado}. Das 6h às 22h.
@@ -33,12 +34,16 @@ async function enviar(push,base,m,nome,TTL,urgency='normal'){let n=0;for(const[k
   catch(e){if(e.statusCode===404||e.statusCode===410){await api(`${base}/${k}`,{method:'DELETE'});rem++}else console.error('falha',e.statusCode||e.message)}}return n}
 const pac={};for(const pid of await chaves('pac')){const le=k=>api(`pac/${pid}/${k}`),[ativo,push,agua,retorno]=await Promise.all(['ativo','push','agua','retorno'].map(le));pac[pid]={ativo,push,agua,retorno}}
 const antes=(await api('avisos'))||{},depois=Object.fromEntries(Object.entries(antes).filter(([k])=>k[0]==='_'));
-for(const[pid,p]of Object.entries(pac)){if(!p||p.ativo!==true||!p.push)continue;const msgs=[],av=depois[pid]={...antes[pid]};if(!dia)continue;
+const SEM=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+for(const[pid,p]of Object.entries(pac)){if(!p||p.ativo!==true||!p.push)continue;const av=depois[pid]={...antes[pid]},manda=(m,TTL,urg)=>enviar(p.push,`pac/${pid}/push`,m,pid.slice(0,6)+'… '+m.tag,TTL,urg);
   const cada=p.agua===false?0:+p.agua>1?+p.agua:2;// 10 min de folga: um disparo adiantado não perde a vez
-  if(cada&&T-(av.a||0)>=cada*3600e3-600e3){av.a=T;msgs.push({titulo:AGUA[hora%AGUA.length],texto:'Seu corpo agradece. Toque para ver sua próxima refeição.',tag:'agua'})}
-  if(p.retorno&&av.r!==hoje){const d=Math.round((Date.parse(p.retorno+'T12:00:00Z')-Date.parse(hoje+'T12:00:00Z'))/864e5);const dt=p.retorno.slice(8,10)+'/'+p.retorno.slice(5,7);
-    if(d===7||d===2){av.r=hoje;msgs.push({titulo:`Faltam ${d} dias para o seu retorno`,texto:`Sua consulta é em ${dt}. Anote no app como foi a semana para o Gabriel.`,tag:'retorno'})}}
-  for(const m of msgs)await enviar(p.push,`pac/${pid}/push`,m,pid.slice(0,6)+'… '+m.tag,3600)}
+  if(dia&&cada&&T-(av.a||0)>=cada*3600e3-600e3){av.a=T;await manda({titulo:AGUA[hora%AGUA.length],texto:'Seu corpo agradece. Toque para ver sua próxima refeição.',tag:'agua'},3600)}
+  if(!p.retorno||av.r===hoje+' '+p.retorno)continue;
+  const[data,h]=p.retorno.split('T'),d=Math.round((Date.parse(data+'T12:00:00Z')-Date.parse(hoje+'T12:00:00Z'))/864e5),fim=Date.parse(`${data}T${h||'21:00'}:00-03:00`);
+  const ini=d===0&&h?Math.max(6,Math.min(8,+h.slice(0,2)-2)):8;// consulta cedo: avisa até 2 h antes, nunca antes das 6h
+  if(![7,2,0].includes(d)||hora<ini||hora>20||T>=fim)continue;
+  const m=d?{titulo:`Faltam ${d} dias para a sua consulta`,texto:`${SEM[new Date(data+'T12:00:00Z').getUTCDay()]}, ${data.slice(8)}/${data.slice(5,7)}${h?', às '+h:''}. Anote no app como foi a semana para o Gabriel.`}:{titulo:`Sua consulta é hoje${h?', às '+h:''}`,texto:'Quer falar de algo com o Gabriel? Anote no app antes da consulta.'};
+  if(await manda({...m,tag:'retorno'},d?12*3600:Math.ceil((fim-T)/1000),'high'))av.r=hoje+' '+p.retorno}
 // avisos do Gabriel
 const tsChave=k=>[...k.slice(0,8)].reduce((n,c)=>n*64+'-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz'.indexOf(c),0);// hora em que o Firebase criou a anotação
 if(hora>=6&&hora<=22)for(const uid of await chaves('u')){const av=await api(`u/${uid}/av`);if(!av?.push||!av.msg)continue;

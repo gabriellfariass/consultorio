@@ -3969,14 +3969,19 @@ function editarDicas(p) {
     };
   });
 }
+/* data da consulta em aberto, "AAAA-MM-DDTHH:MM" (sem hora marcada termina em T). Sem hora vale o dia inteiro, por isso não usa proxima() */
+function appRetorno(p) {
+  const c = consultasDe(p).find(c => !["cancelada", "faltou", "realizada"].includes(c.status) && (c.hora ? !passou(c) : c.data >= hoje()));
+  return c ? c.data + "T" + (c.hora || "") : null;
+}
 function appDados(p) {
-  const G = guiaDe(p), a = p.app || {}, px = proxima(p);
+  const G = guiaDe(p), a = p.app || {}, px = appRetorno(p);
   const evs = sortEvals(p).map(x => Calc.tudo(x, p));
   const r1 = v => v == null ? null : Math.round(v * 10) / 10;
   return {
     nome: p.nome, atualizado: hoje(), whats: (State.config?.meuWhats || "5527999364196").replace(/\D/g, ""),
     ...(a.recado ? { recado: { texto: a.recado, data: a.recadoEm || hoje() } } : {}),
-    ...(px ? { retorno: px.data + (px.hora ? "T" + px.hora : "") } : {}),
+    ...(px ? { retorno: px.replace(/T$/, "") } : {}),
     ...(a.dieta ? { dieta: { atualizada: a.dieta.em, refs: a.dieta.refs } } : {}),
     guia: (() => { const S = secoesDe(p), g = {};
       if (S.includes("doces")) g.doces = docesDaDieta(a.dieta?.refs, G.doces);
@@ -4012,10 +4017,10 @@ async function appPublicar(p) {
   if (velho) await appMudarLogin(velho, await appCredPub(p), c);
   const d = appDados(p);
   await FB.set(appRef(c.pid + "/box"), await appCifrar(c.key, d));
-  await FB.set(appRef(c.pid + "/retorno"), d.retorno ? d.retorno.slice(0, 10) : null);
+  const ret = appRetorno(p); await FB.set(appRef(c.pid + "/retorno"), ret);
   await FB.set(appRef(c.pid + "/ativo"), appAtivo(p));
   if (velho) await FB.remove(appRef(velho)); // tira o acesso antigo
-  a.desde ||= hoje(); delete a.antes; a.pid = c.pid; a.publicadoEm = new Date().toISOString(); a.ativo = appAtivo(p);
+  a.desde ||= hoje(); delete a.antes; a.pid = c.pid; a.publicadoEm = new Date().toISOString(); a.ativo = appAtivo(p); a.retorno = ret;
   await Store.savePatient(p);
 }
 /* congelar/suspender o plano tira o acesso na hora; reativar devolve */
@@ -4026,10 +4031,14 @@ async function appAcesso(p) {
   try { await FB.set(appRef(p.app.pid + "/ativo"), v); p.app.ativo = v; await Store.savePatient(p); toast(v ? "Acesso ao app liberado." : "Acesso ao app bloqueado."); if (State.view === "paciente" && (State.param?.id || State.param) === p.id) renderShell(); }
   catch (e) { toast("Não consegui mudar o acesso ao app: " + (e.message || e)); }
 }
-/* o que ficou para trás sem internet: congelar, liberar e excluir. Roda sempre que a nuvem confere */
+/* o que ficou para trás sem internet: congelar, liberar e excluir. A data da consulta também vai por aqui, sem clicar em Atualizar no app. Roda sempre que a nuvem confere */
 async function appPendencias() {
   if (appSemNet()) return;
   for (const p of State.patients) if (p.app?.pid && p.app.ativo !== appAtivo(p)) await appAcesso(p);
+  for (const p of State.patients) {
+    const v = appRetorno(p); if (!p.app?.pid || p.app.retorno === v) continue;
+    await FB.set(appRef(p.app.pid + "/retorno"), v); p.app.retorno = v; await Store.savePatient(p);
+  }
   const t = State.config?.appTirar; if (!t?.length) return;
   for (const pid of t) await FB.remove(appRef(pid));
   delete State.config.appTirar; await Store.saveConfig(State.config);
@@ -4285,7 +4294,7 @@ function cartaoApp(p) {
         <div class="cc-a"><button class="btn ghost sm" id="apImp">${icon("mais")} ${a.dieta ? "Trocar dieta" : "Importar PDF da dieta"}</button>${a.dieta ? '<button class="btn ghost sm" id="apVer">Ver</button><button class="btn ghost sm danger-t" id="apDel">Excluir dieta</button>' : ""}</div></div>
       <div><span class="label">Recado para o paciente</span><textarea class="ta" id="apRec" rows="3" placeholder="Ex.: Mandou bem nessa reta! Foco em bater a proteína do lanche.">${esc(a.recado || "")}</textarea></div>
       <div><span class="label">Publicação</span><b>${ok ? `publicado em ${fmtDate(a.publicadoEm.slice(0, 10))}` : '<span class="muted">ainda não publicado</span>'}</b>
-        <small>${falta.length ? `falta ${falta.join(" e ")} no cadastro (é o login do paciente)` : !nuvem ? "ligue a nuvem em Sincronização para publicar" : "login do paciente: celular + data de nascimento"}</small>
+        <small>${falta.length ? `falta ${falta.join(" e ")} no cadastro (é o login do paciente)` : !nuvem ? "ligue a nuvem em Sincronização para publicar" : "login do paciente: celular + data de nascimento"}${ok ? ". A data da consulta vai para o app sozinha" : ""}</small>
         <div class="cc-a"><button class="btn sm" id="apPub" ${falta.length || !nuvem ? "disabled" : ""}>${ok ? "Atualizar no app" : "Publicar no app"}</button>${ok && p.telefone ? `<button class="btn ghost sm" id="apEnv">${icon("whats")} Enviar link</button>` : ""}</div></div>
     </div>
     <div class="ap-s"><div class="card-h" style="margin:0"><span class="label">Dicas que aparecem no app${a.secoes ? "" : " · padrão"}${a.guia ? " · textos personalizados" : ""}</span><button class="btn ghost sm" id="apEdT">Editar textos de ${esc(primeiroNome(p.nome))}</button></div><div>${SECOES_APP.map(([k, l]) => `<label class="ap-ck"><input type="checkbox" data-sec="${k}" ${secoesDe(p).includes(k) ? "checked" : ""}> ${l}</label>`).join("")}</div>${secoesDe(p).includes("alcool") ? `<div class="ap-beb"><span class="label">Bebidas que ${esc(primeiroNome(p.nome))} costuma tomar${a.bebidas ? "" : " · todas"}</span><div>${tiposBebida(guiaDe(p)).map(t => `<label class="ap-ck"><input type="checkbox" data-beb="${esc(t)}" ${!a.bebidas || a.bebidas.includes(t) ? "checked" : ""}> ${esc(t)}</label>`).join("")}</div></div>` : ""}</div>
