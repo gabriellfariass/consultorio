@@ -508,14 +508,14 @@ function metaAgua(){const kg=(DADOS.evol?.peso||[]).filter(v=>v>0).at(-1);return
 function aguaR(){const m=metaAgua(),on=!!m&&leL('gfp-agua',false)===true,q=+leL('gfp-l-'+hojeISO(diaSel()),0)||0;
   $('#agua').hidden=!on;$('#swCtrl').classList.toggle('on',on);$('#bCtrl').setAttribute('aria-checked',on);$('#stCtrl').textContent=m?'Sua meta: '+br(m)+' L por dia':'Disponível depois da sua avaliação com peso';
   $('#aQ').textContent=br(q/2)+' de '+br(m)+' L';$('#agua .bar i').style.width=(m?Math.min(100,50*q/m):0)+'%';$('#aMenos').disabled=!q}
-function beber(x){const k='gfp-l-'+hojeISO(diaSel()),q=Math.max(0,Math.min(20,(+leL(k,0)||0)+x));localStorage.setItem(k,q);aguaR();if(x>0&&q===metaAgua()*2)toast('Meta de água completa!')}
+function beber(x){const k='gfp-l-'+hojeISO(diaSel()),q=Math.max(0,Math.min(20,(+leL(k,0)||0)+x));localStorage.setItem(k,q);agendaEnvio(hojeISO(diaSel()));aguaR();if(x>0&&q===metaAgua()*2)toast('Meta de água completa!')}
 function toggleCtrl(){if(!metaAgua())return toast('A meta aparece depois da sua avaliação com peso');const v=leL('gfp-agua',false)!==true;localStorage.setItem('gfp-agua',v);aguaR();toast(v?'Controle de água no seu Início':'Controle de água desligado')}
 /* trocas escolhidas valem só hoje; guarda o texto, então some sozinha se a dieta mudar */
 const trocasH=()=>leL('gfp-t-'+hojeISO(),{});
 const trocado=(ri,oi,ii)=>{const t=trocasH()[ri+'.'+oi+'.'+ii],it=DADOS.dieta.refs[ri]?.ops[oi]?.itens[ii];return t&&it?.s?.includes(t)?t:null};
 function trocar(ri,oi,ii,k){const t=trocasH(),c=ri+'.'+oi+'.'+ii;if(k<0)delete t[c];else t[c]=DADOS.dieta.refs[ri].ops[oi].itens[ii].s[k];localStorage.setItem('gfp-t-'+hojeISO(),JSON.stringify(t));dietaR();homeR();
   $$('#fc .sub').forEach((b,j)=>b.setAttribute('aria-checked',j===k+1));toast(k<0?'Voltou ao original':'Troca valendo para hoje');setTimeout(fecha,320)}
-/* marcações na nuvem, cifradas: pac/<pid>/marcas = {dia:{f:refeições feitas,n:total do dia}}. gfp-sujo = dias ainda não enviados
+/* marcações na nuvem, cifradas: pac/<pid>/marcas = {dia:{f:refeições feitas,n:total do dia,a:meios litros de água, se anotou}}. gfp-sujo = dias ainda não enviados
    shortcut: dois celulares marcando no mesmo segundo, vale o último; separar um nó por dia se isso acontecer */
 let ENVIO=null,ENVIANDO=false;
 const abreMarcas=async b=>{try{return b?await decifra(S.key,b):{}}catch(e){return {}}};
@@ -523,18 +523,18 @@ function sujos(){let s=leL('gfp-sujo',null);if(!s){s=[...Array(30)].map((_,i)=>d
 async function receberMarcas(){const dono=localStorage.getItem('gfp-dono');
   if(dono&&dono!==S.pid)Object.keys(localStorage).filter(k=>/^gfp-(f-|t-|a-|l-|agua|sujo|compras)/.test(k)).forEach(k=>localStorage.removeItem(k));
   localStorage.setItem('gfp-dono',S.pid);
-  const m=await abreMarcas(NO.marcas),s=sujos();for(const d in m)if(!s.includes(d))localStorage.setItem('gfp-f-'+d,JSON.stringify(m[d].f))}
+  const m=await abreMarcas(NO.marcas),s=sujos();for(const d in m)if(!s.includes(d)){localStorage.setItem('gfp-f-'+d,JSON.stringify(m[d].f));m[d].a?localStorage.setItem('gfp-l-'+d,m[d].a):localStorage.removeItem('gfp-l-'+d)}}
 function agendaEnvio(d){localStorage.setItem('gfp-sujo',JSON.stringify([...new Set([...sujos(),d])]));clearTimeout(ENVIO);ENVIO=setTimeout(enviarMarcas,800)}
 async function enviarMarcas(){const s=S&&DADOS?sujos():[],n=DADOS?.dieta?.refs?.length;if(!s.length||!n)return;
   if(ENVIANDO){clearTimeout(ENVIO);ENVIO=setTimeout(enviarMarcas,800);return}
-  ENVIANDO=true;const {pid,key}=S,le=d=>localStorage.getItem('gfp-f-'+d)||'[]';
+  ENVIANDO=true;const {pid,key}=S,le=d=>[localStorage.getItem('gfp-f-'+d)||'[]',+localStorage.getItem('gfp-l-'+d)||0];
   try{const u=url('pac/'+pid+'/marcas'),r=await fetch(u,{cache:'no-store'});if(!r.ok)return;
     const m=await abreMarcas(await r.json()),lim=hojeISO(diaMenos(120)),env={};
-    for(const d of s){env[d]=le(d);m[d]={f:JSON.parse(env[d]).filter(i=>i<n),n}}
+    for(const d of s){env[d]=le(d);const [f,a]=env[d];m[d]={f:JSON.parse(f).filter(i=>i<n),n,...(a?{a}:{})}}
     for(const d in m)if(d<lim)delete m[d];
     if(S?.pid!==pid)return;
     const w=await fetch(u,{method:'PUT',body:JSON.stringify(await cifra(key,m))});
-    if(w.ok&&S?.pid===pid)localStorage.setItem('gfp-sujo',JSON.stringify(sujos().filter(d=>env[d]!==le(d))))}
+    if(w.ok&&S?.pid===pid)localStorage.setItem('gfp-sujo',JSON.stringify(sujos().filter(d=>String(env[d])!==String(le(d)))))}
   catch(e){}finally{ENVIANDO=false}}
 addEventListener('online',()=>enviarMarcas());
 /* dia aberto no Início: '' = hoje, ou a data de um dos 6 anteriores */

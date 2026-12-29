@@ -512,6 +512,10 @@ table.t tr.tot td{font-weight:800;border-top:1px solid var(--line2)}
 .dd-g{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:12px 0 6px}
 .dd-g i{aspect-ratio:1;max-height:22px;width:100%;border-radius:5px;border:1px solid var(--olive)}
 .dd-g .ok{background:var(--olive)}.dd-g .parte{background:linear-gradient(to top,var(--olive) 50%,transparent 50%)}.dd-g .vazio{border:1px dashed var(--muted)}.dd-g .antes{border-color:var(--line);opacity:.5}
+.dd-a{position:relative;display:flex;align-items:flex-end;gap:3px;height:64px;margin:12px 0 6px;border-bottom:1px solid var(--line)}
+.dd-a i{flex:1;min-width:0;background:var(--olive);border-radius:3px 3px 0 0}.dd-a u{position:absolute;left:0;right:0;border-top:1.5px dashed var(--muted)}
+.dd-s{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.dd{container-type:inline-size}@container (min-width:520px){#mcDd:has(.dd-s){display:grid;grid-template-columns:1fr 1fr;gap:28px}.dd .dd-s{border:0;margin:0;padding:0}}
 .mc-kv span:first-child{color:var(--muted)}
 .mc-obs{margin:8px 0 0;font-size:12.5px;color:var(--muted);line-height:1.5;white-space:pre-wrap}
 .mc-metas p{margin:8px 0 4px;font-size:13.5px;line-height:1.55;white-space:pre-wrap}
@@ -519,7 +523,7 @@ table.t tr.tot td{font-weight:800;border-top:1px solid var(--line2)}
 .tabs{overflow-x:auto;scrollbar-width:none;max-width:100%}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:none;white-space:nowrap}
 .mc-falta{margin:0 0 14px;padding-left:20px;line-height:1.8;font-size:14px}
 .mc-chk{display:flex;align-items:center;gap:10px;font-size:14px;margin:4px 0 10px;cursor:pointer}.mc-chk input{width:18px;height:18px;accent-color:var(--olive)}
-@media (max-width:1180px){.mc-grid{grid-template-columns:1fr}.mc-side{position:static;order:-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}.mc-del{grid-column:1/-1}}
+@media (max-width:1180px){.mc-grid{grid-template-columns:1fr}.mc-side{position:static;order:-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}.mc-del,.dd{grid-column:1/-1}}
 @media (hover:none){.mc-ck{width:40px;height:40px}.mc-subs button{padding:8px 14px;font-size:13px}.mc-ta{font-size:16px}}
 @media (max-width:1440px){.view-paciente .tabs{flex-basis:100%;width:max-content;flex-grow:0}.view-paciente .toolbar>div[style]{display:none}}
 @media (max-width:700px){.mc-top{gap:10px;padding:12px 14px}.mc-tt{flex:1 1 calc(100% - 70px)}.mc-top .seg{flex-basis:100%}.mc-top .seg button{flex:1}.mc-date{max-width:none;flex:1;min-width:0}.mc-top .btn{flex:1}.mc-it{padding:12px;gap:10px}}
@@ -4123,6 +4127,20 @@ function diasDieta(m, data) {
   const q = s => dias.filter(x => x.st === s).length;
   return { dias, ok: q("ok"), parte: q("parte"), vazio: q("vazio"), total: 30 - q("antes") };
 }
+/* água anotada no app (a = meios litros). Média só dos dias com registro; meta = 40 ml x peso, de 0,5 em 0,5 L, como no app */
+function aguaApp(m, data, p) {
+  const dias = Array.from({ length: 30 }, (_, i) => addDays(data, i - 30)).map(d => ({ d, l: (m[d]?.a || 0) / 2 })), q = dias.filter(x => x.l > 0);
+  const ps = sortEvals(p).filter(a => num(a.peso)), a = ps.filter(x => x.data < data).at(-1) || ps.at(-1);
+  return { dias, n: q.length, media: q.length ? q.reduce((s, x) => s + x.l, 0) / q.length : null, meta: a ? Math.round(num(a.peso) * .08) / 2 : null };
+}
+function aguaAppHTML(m, data, p) {
+  const r = aguaApp(m, data, p), L = v => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " L";
+  if (!r.n) return '<div class="dd-s"><b>Água</b><p class="muted">Sem registro no app nos 30 dias antes desta consulta.</p></div>';
+  const topo = Math.max(r.meta || 0, ...r.dias.map(x => x.l)) * 1.08, txt = `Média de ${L(r.media)} por dia${r.meta ? `, meta de ${L(r.meta)}` : ""}`;
+  return `<div class="dd-s"><div class="dd-n"><b>${L(r.media)}</b> de água por dia</div><p class="muted">${r.meta ? `meta de ${L(r.meta)} · ` : ""}média de ${r.n} ${r.n === 1 ? "dia" : "dias"} com registro</p>
+    <div class="dd-a" role="img" aria-label="${txt}">${r.dias.map(x => `<i style="height:${100 * x.l / topo}%" title="${fmtDate(x.d)}: ${x.l ? L(x.l) : "sem registro"}"></i>`).join("")}${r.meta ? `<u style="bottom:${100 * r.meta / topo}%"></u>` : ""}</div>
+    <p class="muted">Cada barra é um dia${r.meta ? " e a linha tracejada é a meta" : ""}. Espaço vazio é dia sem registro.</p></div>`;
+}
 function diasDietaHTML(m, data) {
   const r = diasDieta(m, data), pl = (n, s) => `${n} ${s}${n === 1 ? "" : "s"}`;
   if (!r.total) return '<p class="muted">Nenhuma refeição marcada no app nos 30 dias antes desta consulta.</p>';
@@ -4318,7 +4336,7 @@ function abaConsulta(T, p) {
           <div class="card mc-livre fade"><span class="label">Outras anotações</span><textarea class="mc-ta" id="mcl" rows="2" placeholder="Qualquer coisa fora do roteiro…">${esc(st.texto)}</textarea>
           <span class="muted priv">${icon("lock")} Fica só com você: não vai para o PDF do paciente.</span></div></div>
         <aside class="mc-side">
-          ${r.tipo === "retorno" && p.app?.pid ? `<div class="card fade dd"><span class="label">Dieta nos últimos 30 dias</span><div id="mcDd"><p class="muted">Buscando no app do paciente…</p></div></div>` : ""}
+          ${r.tipo === "retorno" && p.app?.pid ? `<div class="card fade dd"><span class="label">Dieta e água nos últimos 30 dias</span><div id="mcDd"><p class="muted">Buscando no app do paciente…</p></div></div>` : ""}
           <div class="card fade"><span class="label">${st.data === hoje() ? "Hoje" : fmtDate(st.data)}</span>
             <div class="mc-kv">${c ? `<span>${TIPOS[c.tipo]?.[0]} · ${hm(c.hora) || "sem horário"}</span><span class="chip">${CONS_ST[c.status][0]}</span>` : '<span class="muted">Sem consulta marcada nesta data</span>'}</div>
             ${ru ? `<div class="mc-kv"><span>Última avaliação</span><b>${fmtDate(ultAval.data)}</b></div><div class="mc-kv"><span>Peso</span><b>${fmt(ru.peso, 1, "kg")}</b></div>${ru.gordura != null ? `<div class="mc-kv"><span>% Gordura</span><b>${fmt(ru.gordura, 1, "%")}</b></div>` : ""}` : '<div class="mc-kv"><span class="muted">Ainda sem avaliação física</span></div>'}
@@ -4332,7 +4350,7 @@ function abaConsulta(T, p) {
   let marcas = null;
   const verDieta = async () => {
     if (!$("#mcDd", T)) return;
-    let h; try { h = diasDietaHTML(await (marcas ||= appMarcas(p)), st.data); }
+    let h; try { const m = await (marcas ||= appMarcas(p)); h = `<div>${diasDietaHTML(m, st.data)}</div>` + aguaAppHTML(m, st.data, p); }
     catch (e) { marcas = null; h = `<p class="muted">Não consegui buscar: ${esc(e.message || String(e))}.</p><button class="btn ghost sm" id="mcDr">Tentar de novo</button>`; }
     const box = $("#mcDd", T); if (!box) return;
     box.innerHTML = h; if ($("#mcDr", T)) $("#mcDr", T).onclick = verDieta;
