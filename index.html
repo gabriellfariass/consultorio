@@ -4277,13 +4277,18 @@ const Avisos = {
   async ligar() {
     try {
       if (!this.pode()) return toast(/iPhone|iPad/.test(navigator.userAgent) ? "No iPhone, abra pelo ícone da tela inicial." : "Este navegador não recebe notificações.");
-      if (await Notification.requestPermission() !== "granted") return toast("As notificações não foram permitidas neste aparelho.");
+      if (await Notification.requestPermission() !== "granted") return this.bloqueado();
       if (appSemNet() || !Nuvem.on) return toast("Ligue a nuvem neste aparelho (Sincronização) para receber avisos.");
       const c = State.config; if (!c.avisosMim?.k) { c.avisosMim = { ...this.cfg(), k: _b64e(crypto.getRandomValues(new Uint8Array(32))) }; await Store.saveConfig(c); }
       await this.inscrever(); await this.publicar();
       (await navigator.serviceWorker.ready).showNotification("Avisos ligados", { body: "Este aparelho vai receber os avisos da Central.", icon: "icon-192.png", tag: "gf-ligado" });
       toast("Avisos ligados neste aparelho.");
     } catch (e) { console.warn("avisos", e); toast("Não consegui ligar os avisos: " + (e.message || e)); }
+  },
+  /* depois de um "não", o aparelho não pergunta de novo: só pelos ajustes */
+  bloqueado() {
+    const ios = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    modal(`<h2>Avisos bloqueados neste aparelho</h2><p class="muted" style="line-height:1.6">${ios ? "Abra <b>Ajustes › Notificações</b>, toque em <b>Consultório</b> e ligue <b>Permitir Notificações</b>. Se ele não aparecer na lista, remova o ícone da tela inicial, adicione de novo pelo Safari e tente outra vez." : "Abra as configurações deste site no navegador (ícone ao lado do endereço) ou as do app Consultório no aparelho, permita as <b>Notificações</b> e tente outra vez."}</p><div class="actions"><button class="btn accent" id="x">Entendi</button></div>`, (m, close) => ($("#x", m).onclick = close));
   },
   async desligar() {
     const k = localStorage.getItem(this.LS);
