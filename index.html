@@ -189,6 +189,7 @@ td.r,th.r{text-align:right}
 input.num{width:100%;padding:9px 10px;text-align:right}
 .card-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px}.card-h h3{margin:0}
 .seg,.tabs{display:flex;gap:3px;background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:3px}
+details.mais{margin:4px 0 14px}details.mais summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--muted);padding:8px 0}details.mais[open] summary{margin-bottom:8px}
 .seg button,.tabs button{border:0;background:none;padding:7px 14px;border-radius:999px;cursor:pointer;color:var(--muted);font-weight:700;font-size:13px;transition:.15s}
 .seg button:hover,.tabs button:hover{color:var(--text)}
 .seg button.on,.tabs button.on{background:var(--inv);color:var(--inv-text)}
@@ -2608,7 +2609,7 @@ setInterval(() => {
   if (Store.master && PC.quer() && !AGENTE && Date.now() - ultUso > 10 * 60000 && document.querySelector(".app") && !document.querySelector(".modal-bg") && State.view !== "avaliacao") telaEspera();
   PC.bater(); PC.redesenhar();
 }, 30000);
-const listaConfirmar = consAmanha => consAmanha.length ? `<div class="msgs">${consAmanha.map((c, i) => { const ok = c.status !== "aguardando", env = c.p.msgs?.["confirmacao:" + c.id]; return `<div class="msg"><div class="who">${avatar(c.p)}<div style="flex:1;min-width:0"><b>${esc(c.p.nome)}</b><small>${hm(c.hora)} · ${TIPOS[c.tipo]?.[0]}${env && !ok ? " · mensagem enviada" : ""}</small></div>
+const listaConfirmar = consAmanha => consAmanha.length ? `<div class="msgs">${consAmanha.map((c, i) => { const ok = c.status !== "aguardando", env = c.p.msgs?.["confirmacao:" + c.id]; return `<div class="msg"><div class="who">${avatar(c.p)}<div style="flex:1;min-width:0"><b>${esc(c.p.nome)}</b><small>${hm(c.hora)} · ${TIPOS[c.tipo]?.[0]}${modTxt(c)}${env && !ok ? " · mensagem enviada" : ""}</small></div>
           ${ok ? `<span class="chip ok">${CONS_ST[c.status][0]}</span>` : `${c.p.semMsg ? '<span class="chip">não recebe mensagens</span>' : `<button class="btn sm wa ic" data-cfw="${i}" title="Enviar no WhatsApp">${icon("whats")}</button>`}<button class="btn ghost sm" data-cfok="${i}">${icon("check")} Confirmou</button>`}</div>
           ${ok || c.p.semMsg ? "" : `<p>${esc(montarMsg("confirmacao", c.p, c))}</p>`}</div>`; }).join("")}</div>` : '<div class="empty" style="padding:26px 10px">Nenhuma consulta marcada para amanhã.</div>';
 function ligarConfirmar(el, consAmanha) {
@@ -3042,7 +3043,7 @@ function cartoesConsulta(p) {
   const falta = [!p.nascimento && "nascimento", !p.sexo && "sexo", !p.telefone && "WhatsApp"].filter(Boolean);
   const quando = d => d === 0 ? "hoje" : d === 1 ? "há 1 dia" : `há ${d} dias`;
   return `<div class="card pres fade"><div class="pres-c">
-      <div><span class="label">Próxima consulta</span>${px ? `<b>${diaExtenso(px.data)} · ${hm(px.hora)}</b><small>${TIPOS[px.tipo]?.[0]} · ${CONS_ST[px.status][0]}</small>` : `<b class="muted">Nenhuma marcada</b>`}<small>${ul ? `última: ${diaExtenso(ul.data)} · ${quando(diffDays(ul.data, hoje()))}` : px ? "" : "nenhuma consulta ainda"}</small>
+      <div><span class="label">Próxima consulta</span>${px ? `<b>${diaExtenso(px.data)} · ${hm(px.hora)}</b><small>${TIPOS[px.tipo]?.[0]}${modTxt(px, p)} · ${CONS_ST[px.status][0]}</small>` : `<b class="muted">Nenhuma marcada</b>`}<small>${ul ? `última: ${diaExtenso(ul.data)} · ${quando(diffDays(ul.data, hoje()))}` : px ? "" : "nenhuma consulta ainda"}</small>
         <div class="cc-a">${px ? `<button class="btn ghost sm" data-ec="${px.id}">Abrir</button>` : ""}<button class="btn ghost sm" id="mk">${icon("mais")} Marcar</button></div></div>
       <div><span class="label">Plano</span>${i ? `<b>${chipPlano(p)}${chipModalidade(p)}</b><small>${i.vence ? `${i.vence < hoje() ? "venceu" : "vence"} em ${fmtDate(i.vence)}` : "sem vencimento"}${i.valor ? ` · ${brl(+i.valor)}` : ""}</small>${i?.progresso != null ? `<div class="pbar"><span style="width:${i.progresso * 100}%"></span></div>` : ""}` : '<b class="muted">Sem plano</b><small>Cadastre em Plano e pagamentos</small>'}</div>
       <div><span class="label">Contato</span><b>${p.telefone ? esc(foneFmt(p.telefone)) : '<span class="muted">sem WhatsApp</span>'}</b>${p.obs ? `<small class="cc-obs">${esc(p.obs)}</small>` : `<small>${falta.length ? "falta " + falta.join(", ") : "cadastro completo"}</small>`}
@@ -3099,7 +3100,10 @@ function abaPlano(T, p) {
   ${(p.planosAnteriores || []).length ? `<div class="card" style="margin-top:16px"><h3>Planos anteriores</h3><table class="t"><tr><th>Tipo</th><th>Início</th><th>Vencimento</th><th class="r">Valor</th></tr>${p.planosAnteriores.slice().reverse().map(x => `<tr><td>${PLANOS[x.tipo]?.[0]}</td><td>${fmtDate(x.inicio)}</td><td>${fmtDate(x.vence)}</td><td class="r">${brl(+x.valor || 0)}</td></tr>`).join("")}</table></div>` : ""}`;
   const salvar = async msg => { await Store.savePatient(p); toast(msg); go("paciente", { id: p.id, tab: "plano" }); };
   $("#ps", T).onclick = () => {
+    const modA = pl.modalidade;
     p.plano = { ...pl, modalidade: $("#pm .on", T)?.dataset.m || "presencial", tipo: $("#pt", T).value, inicio: $("#pi", T).value || "", valor: num($("#pv", T).value) ?? 0, obs: $("#po", T).value.trim(), status: pl.status || "ativo", congelamentos: pl.congelamentos || [] };
+    // mudou o atendimento do plano: as consultas em aberto que seguiam o plano mudam junto
+    if (modA !== p.plano.modalidade) for (const c of p.consultas || []) if (c.mod === modA && !passou(c) && ["aguardando", "confirmada"].includes(c.status)) c.mod = p.plano.modalidade;
     salvar("Plano salvo.");
   };
   T.querySelectorAll("#pm button").forEach(b => (b.onclick = () => { T.querySelectorAll("#pm button").forEach(x => x.classList.toggle("on", x === b)); }));
@@ -3128,7 +3132,7 @@ function abaFinanceiro(T, p) {
     <div class="card kpi tilt" style="--c:#FF9F6B"><div class="head"><span class="label">Em aberto</span><span class="ic">${icon("relogio")}</span></div><div class="v">${brl(aberto)}</div><div class="s">${pend.length ? `${pend.length} consulta(s) <button class="btn ghost sm" id="cob">${icon("whats")} Cobrar</button>` : '<span class="chip ok">em dia</span>'}</div></div>
     <div class="card kpi tilt" style="--c:#46D9C0"><div class="head"><span class="label">Atendimentos</span><span class="ic">${icon("check")}</span></div><div class="v">${cs.filter(atendida).length}</div><div class="s">${cs.filter(c => c.status === "faltou").length} falta(s)</div></div></div>
     <div class="card" style="margin-top:16px"><h3>Consultas</h3>${cs.length ? `<table class="t"><tr><th>Data</th><th>Tipo</th><th>Status</th><th class="r">Valor</th><th class="r">Pagamento</th><th></th></tr>
-      ${cs.map(c => { const at = atendida(c); return `<tr><td><b>${fmtDate(c.data)}</b> <span class="muted">${hm(c.hora)}</span></td><td>${TIPOS[c.tipo]?.[0]}</td><td><span class="dot-st" style="--c:${CONS_ST[at && c.status !== "realizada" ? "realizada" : c.status][1]}"></span>${CONS_ST[c.status][0]}</td><td class="r">${brl(valorDe(c, p))}</td>
+      ${cs.map(c => { const at = atendida(c); return `<tr><td><b>${fmtDate(c.data)}</b> <span class="muted">${hm(c.hora)}</span></td><td>${TIPOS[c.tipo]?.[0]}${modTxt(c, p)}</td><td><span class="dot-st" style="--c:${CONS_ST[at && c.status !== "realizada" ? "realizada" : c.status][1]}"></span>${CONS_ST[c.status][0]}</td><td class="r">${brl(valorDe(c, p))}</td>
       <td class="r">${at && valorDe(c, p) === 0 ? '<span class="chip">gratuito</span>' : at ? `<button class="pay ${c.pagamento === "pago" ? "on" : ""}" data-pay="${c.id}">${c.pagamento === "pago" ? "✓ Pago" : "Pendente"}</button>` : '<span class="muted">—</span>'}</td><td class="r"><button class="btn ghost sm" data-ec="${c.id}">Abrir</button></td></tr>`; }).join("")}</table>` : '<div class="empty">Nenhuma consulta ainda.</div>'}</div>`;
   T.querySelectorAll("[data-ec]").forEach(b => (b.onclick = () => consultaForm({ ...p.consultas.find(c => c.id === b.dataset.ec) }, p)));
   T.querySelectorAll("[data-pay]").forEach(b => (b.onclick = async () => {
@@ -3141,6 +3145,9 @@ function abaFinanceiro(T, p) {
 
 /* atendimento do plano: presencial ou online */
 const MODALIDADES = { presencial: "Presencial", online: "Online" };
+/* cada consulta guarda a sua (c.mod); sem ela, vale a do plano; sem nenhuma, fica vazio */
+const modDe = (c, p = c.p) => MODALIDADES[c.mod] ? c.mod : MODALIDADES[p?.plano?.modalidade] ? p.plano.modalidade : "";
+const modTxt = (c, p = c.p) => modDe(c, p) ? " · " + MODALIDADES[modDe(c, p)].toLowerCase() : "";
 const chipModalidade = p => p.plano?.modalidade ? ` <span class="chip info">${MODALIDADES[p.plano.modalidade] || ""}</span>` : "";
 
 /* ============================================================
@@ -3169,7 +3176,7 @@ VIEWS.agenda = el => {
               const [hh, mm] = c.hora ? c.hora.split(":").map(Number) : [H0, 0], top = ((hh - H0) * 60 + mm) * PX_H / 60, dur = c.duracao || TIPOS[c.tipo]?.[1] || 60;
               const st = atendida(c) && c.status !== "realizada" ? "realizada" : c.status, cor = CONS_ST[st][1];
               return `<div class="ev st-${st}" data-p="${c.p.id}" data-c="${c.id}" style="top:${top}px;height:${Math.max(dur * PX_H / 60 - 3, 22)}px;--c:${cor}" title="${esc(c.p.nome)} · ${hm(c.hora)} · ${CONS_ST[c.status][0]}">
-                <b>${c.hora ? hm(c.hora) : "sem horário"} · ${nomeTag(c.p, primeiroNome(c.p.nome))}</b><span>${TIPOS[c.tipo]?.[0] || ""} · ${c.status === "confirmada" ? "✓ confirmada" : CONS_ST[c.status][0].toLowerCase()}</span></div>`;
+                <b>${c.hora ? hm(c.hora) : "sem horário"} · ${nomeTag(c.p, primeiroNome(c.p.nome))}</b><span>${modDe(c) === "online" ? "Online · " : ""}${TIPOS[c.tipo]?.[0] || ""} · ${c.status === "confirmada" ? "✓ confirmada" : CONS_ST[c.status][0].toLowerCase()}</span></div>`;
             }).join("")}
             ${d === hoje() ? (() => { const n = new Date(), m = (n.getHours() - H0) * 60 + n.getMinutes(); return m > 0 && m < horas.length * 60 ? `<i class="now" style="top:${m * PX_H / 60}px"></i>` : ""; })() : ""}
           </div>`).join("")}
@@ -3227,12 +3234,15 @@ function consultaForm(c = {}, p0 = null) {
       <div class="field"><span class="label">Horário</span><input type="time" id="ch" step="600" value="${c.hora || ""}"></div>
       <div class="field"><span class="label">Tipo</span><select id="ct">${Object.entries(TIPOS).map(([k, [l, m]]) => `<option value="${k}" ${c.tipo === k ? "selected" : ""}>${l} (${m} min)</option>`).join("")}</select></div>
     </div>
+    <div class="field"><span class="label">Atendimento</span><div class="seg" id="cm">${Object.entries(MODALIDADES).map(([k, l]) => `<button type="button" data-m="${k}">${l}</button>`).join("")}</div></div>
+    ${nova ? '<details class="mais"><summary>Status, valor e observações</summary>' : ""}
     <div class="field"><span class="label">Status</span><div class="seg wrap" id="cs">${Object.entries(CONS_ST).map(([k, [l, cor]]) => `<button data-s="${k}" style="--c:${cor}" class="${(c.status || "aguardando") === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <div class="row">
       <div class="field"><span class="label">Valor (R$)</span><input class="num" id="cv" inputmode="decimal" value="${c.valor ?? ""}" placeholder="do plano"></div>
       <div class="field"><span class="label">Pagamento</span><div class="seg" id="cg">${[["", "—"], ["pendente", "Pendente"], ["pago", "Pago"]].map(([k, l]) => `<button data-g="${k}" class="${(c.pagamento || "") === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
     </div>
     <div class="field"><span class="label">Observações</span><input id="co" value="${esc(c.obs)}"></div>
+    ${nova ? "</details>" : ""}
     ${nova ? "" : `<div class="qa"><span class="label">Ações rápidas</span><div>
       <button class="btn ghost sm" data-w="confirmacao">${icon("whats")} Pedir confirmação</button>
       <button class="btn ghost sm" data-w="lembrete">${icon("whats")} Lembrete</button>
@@ -3243,9 +3253,11 @@ function consultaForm(c = {}, p0 = null) {
       <button class="btn ghost sm" id="vp">Abrir paciente</button></div></div>`}
     <div class="err" id="err"></div>
     <div class="actions">${nova ? "" : '<button class="btn ghost" id="del" style="margin-right:auto;color:var(--coral)">Apagar</button>'}<button class="btn ghost" id="x">Fechar</button><button class="btn accent" id="ok">Salvar</button></div>`, (m, close) => {
-    let st = c.status || "aguardando", pg = c.pagamento || "";
+    let st = c.status || "aguardando", pg = c.pagamento || "", mod;
+    const setMod = v => { mod = v; m.querySelectorAll("#cm button").forEach(x => x.classList.toggle("on", x.dataset.m === v)); };
+    m.querySelectorAll("#cm button").forEach(b => (b.onclick = () => setMod(b.dataset.m)));
     const pSel = () => State.patients.find(p => p.id === $("#cp", m).value);
-    const upd = () => { const p = pSel(); if (p && nova) { $("#ct", m).value = c.tipo || tipoSugerido(p); $("#cv", m).placeholder = p.plano?.valor ? `do plano: ${brl(+p.plano.valor)}` : "sem valor no plano"; if (c.valor == null && p.plano?.valor !== "" && p.plano?.valor != null) $("#cv", m).value = fmt(+p.plano.valor, 2); }
+    const upd = () => { const p = pSel(); setMod(modDe(c, p) || "presencial"); if (p && nova) { $("#ct", m).value = c.tipo || tipoSugerido(p); $("#cv", m).placeholder = p.plano?.valor ? `do plano: ${brl(+p.plano.valor)}` : "sem valor no plano"; if (c.valor == null && p.plano?.valor !== "" && p.plano?.valor != null) $("#cv", m).value = fmt(+p.plano.valor, 2); }
       const av = $("#cpAv", m); if (av) av.innerHTML = p ? [congelado(p) ? `<span class="chip info">❄ plano congelado: lembre de reativar em Plano e pagamentos</span>` : "", faltaDados(p).length ? `<span class="chip warn">falta ${faltaDados(p).join(", ")}</span>` : ""].join(" ") : ""; };
     $("#cp", m).onchange = upd; upd();
     m.querySelectorAll("#cs button").forEach(b => (b.onclick = () => { st = b.dataset.s; m.querySelectorAll("#cs button").forEach(x => x.classList.toggle("on", x === b)); }));
@@ -3256,7 +3268,7 @@ function consultaForm(c = {}, p0 = null) {
       const e = !p ? "Escolha o paciente." : !data ? "Escolha a data." : !hora && data >= hoje() ? "Escolha o horário." : "";
       if (e) { $("#err", m).textContent = e; return null; }
       const tipo = $("#ct", m).value, v = $("#cv", m).value.trim();
-      const obj = { ...c, data, hora, tipo, duracao: TIPOS[tipo][1], status: st, pagamento: pg, valor: v === "" ? null : num(v) ?? 0, obs: $("#co", m).value.trim() };
+      const obj = { ...c, data, hora, tipo, mod, duracao: TIPOS[tipo][1], status: st, pagamento: pg, valor: v === "" ? null : num(v) ?? 0, obs: $("#co", m).value.trim() };
       if (pg === "pago" && c.pagamento !== "pago") obj.pagoEm = hoje();
       p.consultas ||= [];
       if (nova) { obj.id = "C" + Date.now().toString(36); obj.criadoEm = new Date().toISOString(); p.consultas.push(obj); }
@@ -3465,7 +3477,7 @@ VIEWS.home = el => {
       <div class="card fade" id="hAgC"><div class="card-h"><h3>Agenda de hoje <span class="muted">(${doDia.length})</span></h3><button class="btn ghost sm" id="hAg2">Agenda ${icon("seta")}</button></div>
         <div class="hoje-cards">${doDia.map(c => `<div class="hc ${c === prox ? "next" : ""} ${passou(c) ? "past" : ""}" data-p="${c.p.id}" data-c="${c.id}">
             <div class="row-c" style="justify-content:space-between"><span class="hh">${hm(c.hora)}</span><span class="chip" style="color:${CONS_ST[st(c)][1]};border-color:currentColor">${CONS_ST[st(c)][0]}</span></div>
-            <b>${nomeTag(c.p)}</b><small class="muted">${TIPOS[c.tipo]?.[0]} · ${c.duracao || TIPOS[c.tipo]?.[1]} min${c === prox ? '<span class="hc-p"> · próximo</span>' : ""}</small>
+            <b>${nomeTag(c.p)}</b><small class="muted">${TIPOS[c.tipo]?.[0]}${modTxt(c)} · ${c.duracao || TIPOS[c.tipo]?.[1]} min${c === prox ? '<span class="hc-p"> · próximo</span>' : ""}</small>
             <div class="hf">${c.status === "aguardando" && !passou(c) ? `<button class="btn sm ghost" data-conf="${c.p.id}|${c.id}">${icon("check")} Confirmar</button>` : "<span></span>"}<button class="btn ghost sm ic" data-lav="${c.p.id}|${c.id}" title="Lançar avaliação">${icon("peso")}</button></div></div>`).join("")}
           <div class="hc add" id="hMarcar2">${icon("mais")} Marcar consulta</div></div></div>
       <div class="card fade" id="hTkC"><div class="card-h"><h3>Tarefas</h3><div class="row-c"><button class="btn ghost sm ic" id="hTar2" title="Nova tarefa">${icon("mais")}</button><button class="btn ghost sm" id="hTarV2">Ver todas ${icon("seta")}</button></div></div>
@@ -3698,7 +3710,7 @@ function abaNotas(T, p) {
       <div id="nl" class="nl"></div></div></div>`;
 
   const st = $("#ns", T), ta = $("#nt", T), rng = $("#na", T);
-  const consultaTxt = () => { const c = consultaDoDia(p, rascunho.data); $("#nc", T).innerHTML = c ? `<span class="chip ok">${TIPOS[c.tipo]?.[0]} · ${hm(c.hora) || "sem horário"} · ${CONS_ST[c.status][0]}</span>` : '<span class="muted" style="font-size:13px">sem consulta nesta data (pode anotar mesmo assim)</span>'; };
+  const consultaTxt = () => { const c = consultaDoDia(p, rascunho.data); $("#nc", T).innerHTML = c ? `<span class="chip ok">${TIPOS[c.tipo]?.[0]}${modTxt(c, p)} · ${hm(c.hora) || "sem horário"} · ${CONS_ST[c.status][0]}</span>` : '<span class="muted" style="font-size:13px">sem consulta nesta data (pode anotar mesmo assim)</span>'; };
   consultaTxt();
   let timer = null;
   const vazio = () => !rascunho.texto.trim() && !rascunho.tags.length && rascunho.adesao == null;
@@ -3969,19 +3981,18 @@ function editarDicas(p) {
     };
   });
 }
-/* data da consulta em aberto, "AAAA-MM-DDTHH:MM" (sem hora marcada termina em T). Sem hora vale o dia inteiro, por isso não usa proxima() */
+/* consulta em aberto, "AAAA-MM-DDTHH:MM;online" (sem hora marcada, nada depois do T; sem atendimento informado, nada depois do ;). Sem hora vale o dia inteiro, por isso não usa proxima() */
 function appRetorno(p) {
   const c = consultasDe(p).find(c => !["cancelada", "faltou", "realizada"].includes(c.status) && (c.hora ? !passou(c) : c.data >= hoje()));
-  return c ? c.data + "T" + (c.hora || "") : null;
+  return c ? `${c.data}T${c.hora || ""};${modDe(c, p)}` : null;
 }
 function appDados(p) {
-  const G = guiaDe(p), a = p.app || {}, px = appRetorno(p);
+  const G = guiaDe(p), a = p.app || {};
   const evs = sortEvals(p).map(x => Calc.tudo(x, p));
   const r1 = v => v == null ? null : Math.round(v * 10) / 10;
   return {
     nome: p.nome, atualizado: hoje(), whats: (State.config?.meuWhats || "5527999364196").replace(/\D/g, ""),
     ...(a.recado ? { recado: { texto: a.recado, data: a.recadoEm || hoje() } } : {}),
-    ...(px ? { retorno: px.replace(/T$/, "") } : {}),
     ...(a.dieta ? { dieta: { atualizada: a.dieta.em, refs: a.dieta.refs } } : {}),
     guia: (() => { const S = secoesDe(p), g = {};
       if (S.includes("doces")) g.doces = docesDaDieta(a.dieta?.refs, G.doces);
@@ -4207,7 +4218,7 @@ const Avisos = {
       if (!q.hora || q.data < H || q.data > addDays(H, 60) || !["aguardando", "confirmada"].includes(q.status)) continue;
       const T = ms(q.data, q.hora), vespera = +c.consulta === 1440;
       por(`c|${q.p.uid}|${q.id}|${q.data}|${q.hora}`, T - c.consulta * 60000, vespera ? ms(addDays(q.data, -1), "23:59") : T,
-        `Consulta ${vespera ? "amanhã " : ""}às ${hm(q.hora)}${c.nome ? " com " + q.p.nome : ""}`, `${TIPOS[q.tipo]?.[0] || "Consulta"}${q.status === "confirmada" ? " · confirmada" : ""}`, "a:");
+        `Consulta ${vespera ? "amanhã " : ""}às ${hm(q.hora)}${c.nome ? " com " + q.p.nome : ""}`, `${TIPOS[q.tipo]?.[0] || "Consulta"}${modTxt(q)}${q.status === "confirmada" ? " · confirmada" : ""}`, "a:");
     }
     if (c.plano) for (const p of State.patients) {
       const i = planoInfo(p), n = State.config.avisoPlano ?? 7; if (!i?.vence || i.status !== "ativo" || i.vence < H || i.vence > addDays(H, 60 + n)) continue;
@@ -4294,7 +4305,7 @@ function cartaoApp(p) {
         <div class="cc-a"><button class="btn ghost sm" id="apImp">${icon("mais")} ${a.dieta ? "Trocar dieta" : "Importar PDF da dieta"}</button>${a.dieta ? '<button class="btn ghost sm" id="apVer">Ver</button><button class="btn ghost sm danger-t" id="apDel">Excluir dieta</button>' : ""}</div></div>
       <div><span class="label">Recado para o paciente</span><textarea class="ta" id="apRec" rows="3" placeholder="Ex.: Mandou bem nessa reta! Foco em bater a proteína do lanche.">${esc(a.recado || "")}</textarea></div>
       <div><span class="label">Publicação</span><b>${ok ? `publicado em ${fmtDate(a.publicadoEm.slice(0, 10))}` : '<span class="muted">ainda não publicado</span>'}</b>
-        <small>${falta.length ? `falta ${falta.join(" e ")} no cadastro (é o login do paciente)` : !nuvem ? "ligue a nuvem em Sincronização para publicar" : "login do paciente: celular + data de nascimento"}${ok ? ". A data da consulta vai para o app sozinha" : ""}</small>
+        <small>${falta.length ? `falta ${falta.join(" e ")} no cadastro (é o login do paciente)` : !nuvem ? "ligue a nuvem em Sincronização para publicar" : "login do paciente: celular + data de nascimento"}${ok ? ". A consulta vai para o app sozinha" : ""}</small>
         <div class="cc-a"><button class="btn sm" id="apPub" ${falta.length || !nuvem ? "disabled" : ""}>${ok ? "Atualizar no app" : "Publicar no app"}</button>${ok && p.telefone ? `<button class="btn ghost sm" id="apEnv">${icon("whats")} Enviar link</button>` : ""}</div></div>
     </div>
     <div class="ap-s"><div class="card-h" style="margin:0"><span class="label">Dicas que aparecem no app${a.secoes ? "" : " · padrão"}${a.guia ? " · textos personalizados" : ""}</span><button class="btn ghost sm" id="apEdT">Editar textos de ${esc(primeiroNome(p.nome))}</button></div><div>${SECOES_APP.map(([k, l]) => `<label class="ap-ck"><input type="checkbox" data-sec="${k}" ${secoesDe(p).includes(k) ? "checked" : ""}> ${l}</label>`).join("")}</div>${secoesDe(p).includes("alcool") ? `<div class="ap-beb"><span class="label">Bebidas que ${esc(primeiroNome(p.nome))} costuma tomar${a.bebidas ? "" : " · todas"}</span><div>${tiposBebida(guiaDe(p)).map(t => `<label class="ap-ck"><input type="checkbox" data-beb="${esc(t)}" ${!a.bebidas || a.bebidas.includes(t) ? "checked" : ""}> ${esc(t)}</label>`).join("")}</div></div>` : ""}</div>
@@ -4448,7 +4459,7 @@ function abaConsulta(T, p) {
         <aside class="mc-side">
           ${r.tipo === "retorno" && p.app?.pid ? `<div class="card fade dd"><span class="label">Dieta e água nos últimos 30 dias</span><div id="mcDd"><p class="muted">Buscando no app do paciente…</p></div></div>` : ""}
           <div class="card fade"><span class="label">${st.data === hoje() ? "Hoje" : fmtDate(st.data)}</span>
-            <div class="mc-kv">${c ? `<span>${TIPOS[c.tipo]?.[0]} · ${hm(c.hora) || "sem horário"}</span><span class="chip">${CONS_ST[c.status][0]}</span>` : '<span class="muted">Sem consulta marcada nesta data</span>'}</div>
+            <div class="mc-kv">${c ? `<span>${TIPOS[c.tipo]?.[0]}${modTxt(c, p)} · ${hm(c.hora) || "sem horário"}</span><span class="chip">${CONS_ST[c.status][0]}</span>` : '<span class="muted">Sem consulta marcada nesta data</span>'}</div>
             ${ru ? `<div class="mc-kv"><span>Última avaliação</span><b>${fmtDate(ultAval.data)}</b></div><div class="mc-kv"><span>Peso</span><b>${fmt(ru.peso, 1, "kg")}</b></div>${ru.gordura != null ? `<div class="mc-kv"><span>% Gordura</span><b>${fmt(ru.gordura, 1, "%")}</b></div>` : ""}` : '<div class="mc-kv"><span class="muted">Ainda sem avaliação física</span></div>'}
             ${p.obs ? `<p class="mc-obs">${esc(p.obs)}</p>` : ""}</div>
           ${r.tipo === "retorno" ? `<div class="card fade mc-metas"><span class="label">Metas combinadas ${metas ? `em ${fmtDate(metas.data)}` : ""}</span>${metas ? `<p>${esc(metas.txt)}</p>` : '<p class="muted">Nenhuma meta anotada no Modo consulta anterior.</p>'}${ultNota ? `<div class="mc-kv"><span>Adesão anterior</span><span class="chip ${ultNota.adesao >= 80 ? "ok" : ultNota.adesao >= 50 ? "warn" : "bad"}">${ultNota.adesao}%</span></div>` : ""}</div>` : ""}

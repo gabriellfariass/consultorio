@@ -422,8 +422,8 @@ async function sClear(){const d=await idb();return new Promise(r=>{const t=d.tra
 const url=p=>CFG.db+'/'+p+'.json'+(CFG.ns?('?ns='+CFG.ns):'');
 let S=null,DADOS=null,NO=null,ES=null;
 async function lerNo(pid){const r=await fetch(url('pac/'+pid),{cache:'no-store'});if(r.status===401||r.status===403)return {negado:true};if(!r.ok)throw new Error('rede '+r.status);const j=await r.json();if(!j||j.ativo!==true||!j.box)return {negado:true};return {no:j}}
-/* a data da consulta vale a do nó pac/<pid>/retorno, que a Central atualiza sozinha; com 10 letras é do formato antigo, sem a hora */
-async function abreCaixa(cx){const d=await decifra(S.key,cx),r=cx.retorno;if(r!=null&&r.length!==10)d.retorno=r.replace(/T$/,'');return d}
+/* a data da consulta vale a do nó pac/<pid>/retorno, que a Central atualiza sozinha; com 10 letras é do formato antigo, só o dia. Formato: 2026-12-31T14:00;online */
+async function abreCaixa(cx){const d=await decifra(S.key,cx),r=cx.retorno;if(r!=null&&r.length!==10){const[q,m]=r.split(';');d.retorno=q.replace(/T$/,'');d.mod={online:'Online',presencial:'Presencial'}[m]||''}return d}
 async function aplicarNo(no){NO=no;const cx={...no.box,retorno:no.retorno||''};DADOS=await abreCaixa(cx);localStorage.setItem('gfp-cache',JSON.stringify(cx));await receberMarcas();render();enviarMarcas();registraAcesso()}
 /* pac/<pid>/visto = {em:último acesso,c:controle de água ligado}: é o "acessou o app" da Central. No máximo 1 por hora com a tela aberta */
 let VISTO=0;
@@ -490,7 +490,7 @@ function confete(n){if(matchMedia('(prefers-reduced-motion:reduce)').matches)ret
 /* avisos ao abrir o app: consulta (2 dias antes, véspera e dia) e recado novo, juntos numa folha só. O fechado fica em gfp-a-avisos = {c:dia+consulta,r:recado}: a consulta volta no dia seguinte ou se for remarcada, o recado só se mudar */
 let AVS=null;
 function avisar(){setTimeout(()=>{if(!S||!DADOS||document.querySelector('#guia.on,#folha.on,#atalhos.on,#anotar.on,#bq:focus'))return;
-  const v=leL('gfp-a-avisos',{}),d=diasConsulta(),rc=DADOS.recado,c=d!=null&&d<=2?hojeISO()+' '+DADOS.retorno:'',r=rc?.texto?(rc.data||'')+' '+rc.texto:'',l=[];
+  const v=leL('gfp-a-avisos',{}),d=diasConsulta(),rc=DADOS.recado,c=d!=null&&d<=2?hojeISO()+' '+DADOS.retorno+' '+DADOS.mod:'',r=rc?.texto?(rc.data||'')+' '+rc.texto:'',l=[];
   if(c&&c!==v.c)l.push(consultaH());if(r&&r!==v.r)l.push(recadoH());if(!l.length)return;
   abre(`<h2 class="h" style="font-size:21px;margin:5px 0 8px">${l.length>1?'seus avisos':'seu aviso'}</h2>${l.map((x,i)=>`<div style="padding:12px 0;${i?'border-top:1px solid var(--ln)':''}">${x}</div>`).join('')}<button class="btn l" style="margin-top:10px" onclick="fecha()">Entendi</button>`);AVS={c:c||v.c,r}},500)}
 function abre(html){$('#fc').innerHTML=html;$('#veu').classList.add('on');$('#folha').classList.add('on')}
@@ -574,7 +574,7 @@ const falta=h=>{const d=new Date(),x=hm(h)-d.getHours()*60-d.getMinutes();return
 setInterval(()=>{if(DADOS&&document.visibilityState==='visible')homeR()},60000);
 /* dias até a consulta; null = nenhuma ou já passou (1 h de folga para quem atrasa) */
 function diasConsulta(){const rt=DADOS.retorno;if(!rt)return null;const d=Math.round((new Date(rt.slice(0,10)+'T12:00')-new Date(hojeISO()+'T12:00'))/864e5);return d<0||(rt.length>10&&new Date(rt).getTime()+36e5<Date.now())?null:d}
-function consultaH(){const rt=DADOS.retorno,d=diasConsulta();return d==null?'':`<div class="row"><div class="ib" style="background:var(--card2);border:0"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div><div class="sp"><div style="font-weight:700">${d===0?'Sua consulta é hoje':d===1?'Sua consulta é amanhã':'Sua consulta é em '+d+' dias'}</div><div class="muted">${DS[new Date(rt.slice(0,10)+'T12:00').getDay()]}, ${dataBR(rt)}${rt.length>10?' · '+rt.slice(11,16):''}</div></div></div>`}
+function consultaH(){const rt=DADOS.retorno,d=diasConsulta();return d==null?'':`<div class="row"><div class="ib" style="background:var(--card2);border:0"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div><div class="sp"><div style="font-weight:700">Sua consulta é ${d===0?'hoje':d===1?'amanhã':'em '+d+' dias'}${rt.length>10?', às '+rt.slice(11,16):''}</div><div class="muted">${DS[new Date(rt.slice(0,10)+'T12:00').getDay()]}, ${dataBR(rt)}${DADOS.mod?' · '+DADOS.mod:''}</div></div></div>`}
 const recadoH=()=>`<div class="row" style="align-items:flex-start"><div class="ib" style="background:var(--lima);border:0;color:var(--limaTx);font:800 15px Archivo">gf</div><div class="sp"><div style="font-weight:700">Recado do Gabriel</div><div class="small" style="margin-top:3px;white-space:pre-line;overflow-wrap:anywhere">${esc(DADOS.recado.texto)}</div></div></div>`;
 function homeR(novo=-1){const nome=(DADOS.nome||'').split(' ')[0],hr=new Date().getHours();$('#ola').textContent=(hr<5||hr>=18?'boa noite':hr<12?'bom dia':'boa tarde')+(nome?', '+nome.toLowerCase():'');
   const refs=DADOS.dieta?.refs||[],f=feitas(diaSel()),n=refs.length,k=f.filter(i=>i<n).length;
