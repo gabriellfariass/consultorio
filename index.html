@@ -4182,7 +4182,7 @@ const Avisos = {
   /* depois de um "não", o aparelho não pergunta de novo: só pelos ajustes */
   bloqueado() {
     const ios = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    modal(`<h2>Avisos bloqueados neste aparelho</h2><p class="muted" style="line-height:1.6">${ios ? "Abra <b>Ajustes › Notificações</b>, toque em <b>Consultório</b> e ligue <b>Permitir Notificações</b>. Se ele não aparecer na lista, remova o ícone da tela inicial, adicione de novo pelo Safari e tente outra vez." : "Abra as configurações deste site no navegador (ícone ao lado do endereço) ou as do app Consultório no aparelho, permita as <b>Notificações</b> e tente outra vez."}</p><div class="actions"><button class="btn accent" id="x">Entendi</button></div>`, (m, close) => ($("#x", m).onclick = close));
+    modal(`<h2>Avisos bloqueados neste aparelho</h2><p class="muted" style="line-height:1.6">${ios ? "Abra <b>Ajustes › Aplicativos</b>, toque em <b>Consultório</b>, depois em <b>Notificações</b>, e ligue <b>Permitir Notificações</b>. Se ele não aparecer na lista, remova o ícone da tela inicial, adicione de novo pelo Safari e tente outra vez." : "Abra as configurações deste site no navegador (ícone ao lado do endereço) ou as do app Consultório no aparelho, permita as <b>Notificações</b> e tente outra vez."}</p><div class="actions"><button class="btn accent" id="x">Entendi</button></div>`, (m, close) => ($("#x", m).onclick = close));
   },
   async desligar() {
     const k = localStorage.getItem(this.LS);
