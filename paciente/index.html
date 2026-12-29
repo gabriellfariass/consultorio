@@ -307,7 +307,7 @@ nav button.on svg{stroke:var(--ac)}
   <div class="dia" id="progresso"></div>
   <div class="tl" id="tl"></div>
   <div class="card" id="agua" hidden><div class="sp"><div class="row"><b class="sp">Água</b><span class="small" id="aQ" role="status"></span></div><div class="bar"><i></i></div></div><button id="aMenos" aria-label="Tirar 250 ml" onclick="beber(-.5)">−</button><button aria-label="Somar 250 ml" onclick="beber(.5)">+</button></div>
-  <div class="card row" id="cAviso" hidden><div class="sp"><b>Lembretes no celular</b><div class="muted">Água e dia da consulta</div></div><button class="chip on" onclick="ativarAvisos()">Ativar</button><button class="chip" aria-label="Agora não" onclick="localStorage.setItem('gfp-avdepois','1');statusNotif()">✕</button></div>
+  <div class="card row" id="cAviso" hidden><div class="sp"><b>Lembretes no celular</b><div class="muted">Água e dia da consulta</div></div><button class="chip on" onclick="ativarAvisos()">Ativar</button></div>
   <div id="cRetorno"></div>
   <div class="card" id="cRecado" style="display:none"></div>
 </section>
@@ -422,9 +422,12 @@ async function sClear(){const d=await idb();return new Promise(r=>{const t=d.tra
 const url=p=>CFG.db+'/'+p+'.json'+(CFG.ns?('?ns='+CFG.ns):'');
 let S=null,DADOS=null,NO=null,ES=null;
 async function lerNo(pid){const r=await fetch(url('pac/'+pid),{cache:'no-store'});if(r.status===401||r.status===403)return {negado:true};if(!r.ok)throw new Error('rede '+r.status);const j=await r.json();if(!j||j.ativo!==true||!j.box)return {negado:true};return {no:j}}
-/* a data da consulta vale a do nó pac/<pid>/retorno, que a Central atualiza sozinha; com 10 letras é do formato antigo, só o dia. Formato: 2026-12-31T14:00;online */
-async function abreCaixa(cx){const d=await decifra(S.key,cx),r=cx.retorno;if(r!=null&&r.length!==10){const[q,m]=r.split(';');d.retorno=q.replace(/T$/,'');d.mod={online:'Online',presencial:'Presencial'}[m]||''}return d}
-async function aplicarNo(no){NO=no;const cx={...no.box,retorno:no.retorno||''};DADOS=await abreCaixa(cx);localStorage.setItem('gfp-cache',JSON.stringify(cx));await receberMarcas();render();enviarMarcas();registraAcesso()}
+/* a data da consulta vale a do nó pac/<pid>/retorno, que a Central atualiza sozinha; com 10 letras é do formato antigo, só o dia. Formato: 2026-12-31T14:00;online;ok (ok = confirmada). link = Meet cifrado */
+async function abreCaixa(cx){const d=await decifra(S.key,cx),r=cx.retorno;if(r!=null&&r.length!==10){const[q,m,ok]=r.split(';');d.cons=q;d.retorno=q.replace(/T$/,'');d.mod={online:'Online',presencial:'Presencial'}[m]||'';d.ok=ok==='ok'}
+  d.quieto=cx.quieto;d.link='';if(cx.link)try{d.link=(await decifra(S.key,cx.link)).u}catch(e){}return d}
+async function aplicarNo(no){NO=no;const cx={...no.box,retorno:no.retorno||'',link:no.link||null,quieto:!!no.quieto};DADOS=await abreCaixa(cx);localStorage.setItem('gfp-cache',JSON.stringify(cx));await receberMarcas();render();enviarMarcas();registraAcesso();
+  /* a inscrição venceu no servidor: liga de novo sozinho */
+  const k=localStorage.getItem('gfp-push');if(k&&!no.push?.[k]){localStorage.removeItem('gfp-push');statusNotif();concluiAvisos()}}
 /* pac/<pid>/visto = {em:último acesso,c:controle de água ligado}: é o "acessou o app" da Central. No máximo 1 por hora com a tela aberta */
 let VISTO=0;
 function registraAcesso(ja){if(!S||document.visibilityState!=='visible'||(!ja&&Date.now()-VISTO<3600e3))return;VISTO=Date.now();
@@ -487,15 +490,35 @@ function buscaR(){const q=semAc($('#bq').value.trim()),a=[];
 function confete(n){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;navigator.vibrate?.(12);
   for(let i=0;i<n;i++){const e=document.createElement('i'),g=Math.random()*6.28,d=60+Math.random()*130;e.className='conf';e.style.cssText=`left:50%;top:38%;background:${['#C9DB5A','#F6F6F4','#9A9A9C','#A9BC36'][i%4]}`;document.body.append(e);
     e.animate([{transform:'scale(1)',opacity:1},{transform:`translate(${Math.cos(g)*d}px,${Math.sin(g)*d+70}px) rotate(${g*200}deg) scale(.6)`,opacity:0}],{duration:800+Math.random()*500,easing:'cubic-bezier(.1,.8,.3,1)'}).onfinish=()=>e.remove()}}
-/* avisos ao abrir o app: consulta (2 dias antes, véspera e dia) e recado novo, juntos numa folha só. O fechado fica em gfp-a-avisos = {c:dia+consulta,r:recado}: a consulta volta no dia seguinte ou se for remarcada, o recado só se mudar */
+/* avisos ao abrir o app, um por vez, o mais importante primeiro: consulta (2 dias antes, véspera e dia), recado novo, pergunta de quarta e pedido dos lembretes.
+   Os dois últimos só se nada mais apareceu no dia. O fechado fica em gfp-a-avisos = {c:dia+consulta, r:recado, d:último dia em que apareceu algo} */
 let AVS=null;
+const CONVITES=[['deixa comigo','Eu te lembro da água e da consulta. Você só vive o seu dia.'],['posso te dar uma força?','Um lembrete leve de água e um aviso antes da consulta. Se cansar da água, é só desligar em Ajustes.'],['um toque e pronto','Com os lembretes ligados, você não precisa guardar a data da consulta na cabeça.']];
 function avisar(){setTimeout(()=>{if(!S||!DADOS||document.querySelector('#guia.on,#folha.on,#atalhos.on,#anotar.on,#bq:focus'))return;
-  const v=leL('gfp-a-avisos',{}),d=diasConsulta(),rc=DADOS.recado,c=d!=null&&d<=2?hojeISO()+' '+DADOS.retorno+' '+DADOS.mod:'',r=rc?.texto?(rc.data||'')+' '+rc.texto:'',l=[];
-  if(c&&c!==v.c)l.push(consultaH());if(r&&r!==v.r)l.push(recadoH());if(!l.length)return;
-  abre(`<h2 class="h" style="font-size:21px;margin:5px 0 8px">${l.length>1?'seus avisos':'seu aviso'}</h2>${l.map((x,i)=>`<div style="padding:12px 0;${i?'border-top:1px solid var(--ln)':''}">${x}</div>`).join('')}<button class="btn l" style="margin-top:10px" onclick="fecha()">Entendi</button>`);AVS={c:c||v.c,r}},500)}
+  const v=leL('gfp-a-avisos',{}),h=hojeISO(),d=diasConsulta(),rc=DADOS.recado,c=h+' '+DADOS.retorno+' '+DADOS.mod,r=rc?.texto?(rc.data||'')+' '+rc.texto:'',q=quartaApp();
+  const bt=(t,f,k='sec')=>`<button class="btn ${k}" onclick="${f}">${t}</button>`,mostra=(t,corpo,bts,m)=>{abre(`<div class="row" style="margin:5px 0 8px"><h2 class="h sp" style="font-size:23px">${t}</h2><button class="ib" style="background:var(--card2);margin-right:-4px" aria-label="Fechar" onclick="fecha()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${corpo}<div style="display:grid;gap:8px;margin-top:16px">${bts}</div>`);AVS={...v,...m,d:h}};
+  if(d!=null&&d<=2&&c!==v.c)return mostra(['é hoje!','é amanhã!','tá chegando!'][d],consultaH(),confirmado()||pediuRemarcar()?(entrarH()||bt('Combinado','fecha()','l')):bt('Confirmar presença',"responde('ok')",'l')+bt('Preciso remarcar',"responde('remarcar')"),{c});
+  if(r&&r!==v.r)return mostra('chegou recado',recadoH(),bt('Entendi','fecha()','l'),{r});
+  if(v.d===h)return;
+  if(q){const m=semConsulta();return mostra('como foi a semana?',`<p class="small">Se algo não encaixou na dieta, me chama que a gente ajusta junto.${m?' Aproveita e já marca a próxima consulta.':''}</p>`,bt('Falar com o Gabriel',"semana('zap')",'l')+bt('Tá tudo certo',"semana('ok')"),{})}
+  const cv=CONVITES[Math.floor(Date.parse(h)/864e5)%CONVITES.length];
+  if(PODE()?!LIGADO():IOS&&!INSTALADO())PODE()?mostra(cv[0],`<p class="small">${cv[1]}</p>`,bt('Ativar lembretes','fecha();ativarAvisos()','l')+bt('Hoje não','fecha()'),{}):mostra('deixa o app na sua tela','<p class="small">Fica mais fácil de abrir, e é pelo ícone que os lembretes funcionam no iPhone.</p>',bt('Ver como faz','fecha();abrirGuia(0)','l')+bt('Hoje não','fecha()'),{})},500)}
+/* pergunta de quarta: das 18h de quarta até sexta, uma resposta por semana. "Não recebe mensagens" na Central também tira a pergunta */
+function quartaApp(){const n=new Date(),a=(n.getDay()+4)%7;if(a>2||(!a&&n.getHours()<18)||DADOS.quieto||!DADOS.dieta)return '';const q=hojeISO(diaMenos(a));return NO?.semana?.q===q||localStorage.getItem('gfp-a-semana')===q?'':q}
+function semana(s){const q=quartaApp();fecha();if(q){localStorage.setItem('gfp-a-semana',q);grava('semana',{q,s}).then(ok=>{if(!ok)localStorage.removeItem('gfp-a-semana')})}
+  if(s==='zap')zap(semConsulta()?'Oi, Gabriel! Quero falar da minha semana e marcar a próxima consulta. ':'Oi, Gabriel! Sobre a minha semana com a dieta: ');else toast('Boa! O Gabriel vai gostar de saber.')}
+const semConsulta=()=>{const u=DADOS.evol?.datas?.at(-1);return diasConsulta()==null&&!!u&&Date.now()-new Date(u.split('/').reverse().join('-')+'T12:00')>25*864e5};
+/* grava em pac/<pid>/<no> com a hora do servidor; keepalive porque o WhatsApp pode abrir por cima */
+async function grava(no,v){try{const r=await fetch(url('pac/'+S.pid+'/'+no),{method:'PUT',keepalive:true,body:JSON.stringify({...v,em:{'.sv':'timestamp'}})});if(r.ok&&NO)NO[no]=await r.json();return r.ok}catch(e){return false}}
+/* confirmar ou pedir para remarcar: a Central lê pac/<pid>/conf e muda a agenda */
+const respondeu=s=>NO?.conf?.s===s&&NO.conf.c===DADOS.cons,confirmado=()=>!!DADOS.ok||respondeu('ok'),pediuRemarcar=()=>!DADOS.ok&&respondeu('remarcar');
+async function responde(s){const rt=DADOS.retorno,g=grava('conf',{c:DADOS.cons,s});fecha();
+  if(s==='remarcar')zap(`Oi, Gabriel! Preciso remarcar a minha consulta de ${dataBR(rt).slice(0,5)}${rt.length>10?', às '+rt.slice(11,16):''}. Quais horários você tem?`);
+  if(await g){homeR();toast(s==='ok'?'Presença confirmada. Te espero!':'Pedido enviado para o Gabriel')}else toast('Não deu para enviar. Confira a internet e tente de novo.')}
+const entrarH=()=>diasConsulta()===0&&DADOS.mod==='Online'&&/^https:\/\//.test(DADOS.link||'')?`<a class="btn l" style="text-decoration:none" href="${esc(DADOS.link)}" target="_blank" rel="noopener noreferrer">Entrar no Meet</a>`:'';
 function abre(html){$('#fc').innerHTML=html;$('#veu').classList.add('on');$('#folha').classList.add('on')}
 function fecha(){if(AVS){localStorage.setItem('gfp-a-avisos',JSON.stringify(AVS));AVS=null}['#veu','#folha','#atalhos'].forEach(x=>$(x).classList.remove('on'));$('#mais1').setAttribute('aria-expanded','false')}
-function zap(){const n=DADOS?.whats||CFG.whats;if(!n)return toast('WhatsApp ainda não configurado');window.open('https://wa.me/'+n+'?text='+encodeURIComponent('Oi, Gabriel! '),'_blank')}
+function zap(t='Oi, Gabriel! '){const n=DADOS?.whats||CFG.whats;if(!n)return toast('WhatsApp ainda não configurado');window.open('https://wa.me/'+n+'?text='+encodeURIComponent(t),'_blank')}
 
 /* ---------- tema ---------- */
 function setTema(t){document.body.dataset.t=t;localStorage.setItem('gfp-tema',t);$('meta[name=theme-color]').content=t==='escuro'?'#0F0F10':'#EDEDEB';$('#swTema').classList.toggle('on',t==='escuro');if(DADOS&&$('#evol').classList.contains('on'))grafico()}
@@ -574,7 +597,7 @@ const falta=h=>{const d=new Date(),x=hm(h)-d.getHours()*60-d.getMinutes();return
 setInterval(()=>{if(DADOS&&document.visibilityState==='visible')homeR()},60000);
 /* dias até a consulta; null = nenhuma ou já passou (1 h de folga para quem atrasa) */
 function diasConsulta(){const rt=DADOS.retorno;if(!rt)return null;const d=Math.round((new Date(rt.slice(0,10)+'T12:00')-new Date(hojeISO()+'T12:00'))/864e5);return d<0||(rt.length>10&&new Date(rt).getTime()+36e5<Date.now())?null:d}
-function consultaH(){const rt=DADOS.retorno,d=diasConsulta();return d==null?'':`<div class="row"><div class="ib" style="background:var(--card2);border:0"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div><div class="sp"><div style="font-weight:700">Sua consulta é ${d===0?'hoje':d===1?'amanhã':'em '+d+' dias'}${rt.length>10?', às '+rt.slice(11,16):''}</div><div class="muted">${DS[new Date(rt.slice(0,10)+'T12:00').getDay()]}, ${dataBR(rt)}${DADOS.mod?' · '+DADOS.mod:''}</div></div></div>`}
+function consultaH(){const rt=DADOS.retorno,d=diasConsulta();return d==null?'':`<div class="row"><div class="ib" style="background:var(--card2);border:0"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div><div class="sp"><div style="font-weight:700">Sua consulta é ${d===0?'hoje':d===1?'amanhã':'em '+d+' dias'}${rt.length>10?', às '+rt.slice(11,16):''}</div><div class="muted">${DS[new Date(rt.slice(0,10)+'T12:00').getDay()]}, ${dataBR(rt)}${DADOS.mod?' · '+DADOS.mod:''}</div>${confirmado()?'<div class="small" style="margin-top:2px">Presença confirmada ✓</div>':pediuRemarcar()?'<div class="small" style="margin-top:2px">Você pediu para remarcar</div>':d===0&&DADOS.mod==='Online'&&!entrarH()?'<div class="small" style="margin-top:2px">O Gabriel vai te passar o link</div>':''}</div></div>`}
 const recadoH=()=>`<div class="row" style="align-items:flex-start"><div class="ib" style="background:var(--lima);border:0;color:var(--limaTx);font:800 15px Archivo">gf</div><div class="sp"><div style="font-weight:700">Recado do Gabriel</div><div class="small" style="margin-top:3px;white-space:pre-line;overflow-wrap:anywhere">${esc(DADOS.recado.texto)}</div></div></div>`;
 function homeR(novo=-1){const nome=(DADOS.nome||'').split(' ')[0],hr=new Date().getHours();$('#ola').textContent=(hr<5||hr>=18?'boa noite':hr<12?'bom dia':'boa tarde')+(nome?', '+nome.toLowerCase():'');
   const refs=DADOS.dieta?.refs||[],f=feitas(diaSel()),n=refs.length,k=f.filter(i=>i<n).length;
@@ -584,7 +607,8 @@ function homeR(novo=-1){const nome=(DADOS.nome||'').split(' ')[0],hr=new Date().
   $('#progresso').innerHTML=`<div class="sp"><span class="m">${k===n&&n?'dia completo':px?esc(px.hora)+' · '+falta(px.hora):DIA?'dia passado':'hoje'}</span><div class="h" style="font-size:25px;margin:4px 0 3px">${DIA?nomeDia(diaSel()):k===n&&n?'mandou bem!':px?esc(px.nome):'seu dia'}</div><div style="font-size:13px;color:var(--limaSub)">${DIA&&!k&&n?'Toque nas refeições que você fez':!n?'Sua dieta ainda não foi publicada':sg>1&&!DIA?sg+' dias seguidos':k+' de '+n+' refeições feitas'}</div></div><button class="anB" ${n?'':'hidden'} aria-label="Ver as últimas 4 semanas" onclick="ritmo()"><svg class="anel" viewBox="0 0 96 96" aria-hidden="true">${refs.map((_,i)=>arco(i)).join('')}<text x="48" y="53" text-anchor="middle">${k}</text><text x="48" y="68" text-anchor="middle">de ${n}</text></svg></button>${DIA?`<div class="acoes" style="grid-template-columns:1fr"><button class="btn v2" onclick="verDia(0)">Voltar para hoje</button></div>`:''}${px?`<div class="acoes"><button class="btn v2" onclick="abrirRef(${ag})">Ver refeição</button><button class="btn" onclick="marcar(${ag})">Feita</button></div>`:''}`;
   $('#tl').innerHTML=refs.map((r,i)=>{const fe=f.includes(i);return `<button class="tlr ${fe?'feita':i===ag?'agora':''}" onclick="${fe||DIA?`marcar(${i},DIA)`:`abrirRef(${i})`}" aria-label="${esc(r.hora)}, ${esc(r.nome)}${fe?' (feita, toque para desmarcar)':DIA?' (toque para marcar)':''}"><span class="hr">${esc(r.hora)}</span><span class="sp">${esc(r.nome)}</span>${fe?ck:DIA?'<span class="vz"></span>':'<span class="muted" style="font-size:19px">›</span>'}</button>`}).join('');
   aguaR();
-  const ch=consultaH(),rc=DADOS.recado?.texto;$('#cRetorno').innerHTML=ch&&`<div class="card">${ch}</div>`;
+  const ch=consultaH(),rc=DADOS.recado?.texto,cr=$('#cRetorno'),alvo=ch&&diasConsulta()<=2?$('#tl'):$('#cRecado');if(cr.nextElementSibling!==alvo)alvo.before(cr);// perto do dia, a consulta sobe
+  $('#cRetorno').innerHTML=ch&&`<div class="card">${ch}${entrarH()?`<div style="margin-top:12px">${entrarH()}</div>`:''}${DADOS.cons&&diasConsulta()<=7&&!confirmado()?`<div class="row" style="gap:8px;margin-top:12px"><button class="chip on" style="flex:1;justify-content:center;min-height:42px" onclick="responde('ok')">Confirmar</button>${pediuRemarcar()?'':`<button class="chip" style="flex:1;justify-content:center;min-height:42px" onclick="responde('remarcar')">Remarcar</button>`}</div>`:''}</div>`;
   $('#cRecado').style.display=rc?'block':'none';if(rc)$('#cRecado').innerHTML=recadoH()}
 
 /* dieta: cada refeição é uma página; dedo ou toque deslizam, sem redesenhar a tela */
@@ -701,19 +725,19 @@ function abrirGuia(p){const g=$('#guia');g.classList.add('on');const IOS=GIOS;
     <div class="card" style="margin-top:10px">${pas.map((x,i)=>`<div class="passo" style="${i?'':'border-top:0'}"><span class="nn">${i+1}</span><div><b>${x[0]}</b><span>${x[1]}</span></div></div>`).join('')}</div>
     ${PROMPT&&!IOS?'<button class="btn" onclick="instalar()" style="margin-bottom:10px">Instalar agora</button>':''}
     ${INSTALADO()?'<div class="nota" style="margin-bottom:10px">✓ O app já está instalado neste celular.</div>':''}`,
-   `<div class="gf" style="font-size:48px">gf<b>.</b></div><h1 class="h" style="font-size:28px;margin:22px 0 10px">lembretes<br>no celular</h1><p class="small" style="font-size:16px">Eu te aviso para beber água no intervalo que você escolher em Ajustes, das 8h às 20h, e da sua consulta: 7 dias antes, 2 dias antes e no dia.</p>
+   `<div class="gf" style="font-size:48px">gf<b>.</b></div><h1 class="h" style="font-size:28px;margin:22px 0 10px">lembretes<br>no celular</h1><p class="small" style="font-size:16px">Eu te aviso para beber água no intervalo que você escolher em Ajustes, das 8h às 20h, e da sua consulta, 2 dias antes e no dia.</p>
     ${GIOS&&!INSTALADO()?'<div class="nota" style="margin-top:18px">Abra o app pelo ícone gf. da tela inicial. No primeiro acesso ele já oferece os lembretes, é só um toque.</div>':`<div class="nota" style="margin-top:18px">O celular vai perguntar se pode enviar notificações. Toque em <b>Permitir</b>.</div>
     <div style="display:grid;gap:10px;margin-top:18px"><button class="btn" onclick="ativarAvisos()">Ativar lembretes</button></div>`}`];
   const so=p===1&&INSTALADO(),fim=p===telasG.length-1;
   g.innerHTML=telasG[p]+(so?'<div style="height:10px"></div>':`<div class="dots">${telasG.map((_,i)=>`<i class="${i===p?'on':''}"></i>`).join('')}</div>`)+`<div style="display:grid;gap:10px">${fim?'':`<button class="btn sec" onclick="abrirGuia(${p+1})">Próximo</button>`}<button class="btn sec" onclick="fechaGuia()">${so?'Agora não':fim?'Começar':'Pular'}</button></div>`;g.scrollTop=0}
 function IOSG(v){GIOS=v;abrirGuia(0)}
-function fechaGuia(){$('#guia').classList.remove('on');localStorage.setItem('gfp-guia','1');avisar()}
+function fechaGuia(){$('#guia').classList.remove('on');localStorage.setItem('gfp-guia','1');localStorage.setItem('gfp-a-avisos',JSON.stringify({...leL('gfp-a-avisos',{}),d:hojeISO()}));avisar()}
 async function instalar(){if(!PROMPT)return;PROMPT.prompt();await PROMPT.userChoice;PROMPT=null;abrirGuia(1)}
 
 /* ---------- notificações ---------- */
 const PODE=()=>'Notification' in window&&'serviceWorker' in navigator&&'PushManager' in window;
 const LIGADO=()=>Notification.permission==='granted'&&!!localStorage.getItem('gfp-push');
-function statusNotif(){const e=$('#stNotif'),ok=PODE();$('#cAviso').hidden=!ok||LIGADO()||!!localStorage.getItem('gfp-avdepois');
+function statusNotif(){const e=$('#stNotif'),ok=PODE();$('#cAviso').hidden=!ok||LIGADO();
   e.textContent=!ok?(IOS?'Instale o app na tela inicial para ativar':'Este navegador não suporta'):LIGADO()?'Ativadas ✓':Notification.permission==='denied'?'Bloqueadas · toque para ver como liberar':'Toque para ativar'}
 /* depois de um "Não Permitir" o iPhone responde "negado" sem perguntar de novo, e às vezes ainda informa "default": por isso a ajuda abre pela resposta, não pelo estado */
 function ajudaAvisos(ios=IOS){const l=ios?['Abra os <b class="i">Ajustes</b> do iPhone e toque em <b class="i">Aplicativos</b> (ou <b class="i">Apps</b>), no fim da tela.','Na lista, toque em <b class="i">gf. nutri</b>.','Toque em <b class="i">Notificações</b>, ligue <b class="i">Permitir Notificações</b> e volte para cá.']:INSTALADO()||IOS?['Segure o ícone do app e toque em <b class="i">Informações do app</b> (ⓘ).','Toque em <b class="i">Notificações</b>.','Ligue as notificações e volte para cá.']:['Toque no ícone ao lado do endereço do site.','Abra <b class="i">Permissões</b> e toque em <b class="i">Notificações</b>.','Escolha <b class="i">Permitir</b> e volte para cá.'];
