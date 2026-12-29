@@ -420,7 +420,7 @@ table.t tr.tot td{font-weight:800;border-top:1px solid var(--line2)}
 /* ============================================================
    v13 · SINCRONIZAÇÃO + CELULAR/TABLET
    ============================================================ */
-.mtop,.bnav{display:none}
+.mtop,.bnav,.bplus{display:none}
 .top .right{gap:10px}.top .right .dt{display:flex;align-items:center;gap:10px}
 .top .right:has(.sync-chip){background:none;border:0;padding:0}
 .top .right:has(.sync-chip) .dt{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 15px}
@@ -536,13 +536,22 @@ body.mod-aberto{overflow:hidden}
   html,body{font-size:14px}
   .app{display:block;height:auto;min-height:100%}
   .side{display:none}
-  .main{overflow:visible;perspective:none;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .main{overflow:visible;perspective:none;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
   .mtop{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 4px;position:sticky;top:0;z-index:20;background:linear-gradient(var(--bg) 70%,transparent)}
   .mtop .brand{padding:0;gap:10px}.mtop .coin.hov{width:30px;height:30px}.mtop .brand b{font-size:15px}
   .top{padding:8px 16px 4px}.top h1{font-size:23px}.top .right{display:none}
   .view-home .top{display:none}
   .content{padding:8px 14px 24px}
-  .bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+  /* menu em pílula flutuante: encolhe ao rolar para baixo; o + ao lado vira menu de atalhos */
+  .bnav{display:flex;position:fixed;left:12px;right:80px;bottom:calc(12px + env(safe-area-inset-bottom));height:60px;z-index:30;align-items:center;padding:0 6px;border-radius:30px;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:0 14px 34px -12px rgba(0,0,0,.55);transition:height .25s,right .25s}
+  .bnav button>span{max-height:14px;transition:max-height .25s,opacity .2s}
+  .bplus{display:grid;place-items:center;position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:60px;height:60px;z-index:30;border:0;border-radius:50%;background:#C3CF6A;color:#1E2415;cursor:pointer;box-shadow:0 14px 34px -12px rgba(0,0,0,.55);transition:width .25s,height .25s;-webkit-tap-highlight-color:transparent}
+  .bplus svg{width:26px;height:26px}
+  .app.rolou .bnav{height:48px;right:68px}.app.rolou .bnav button{gap:0}.app.rolou .bnav button>span{max-height:0;opacity:0}
+  .app.rolou .bplus{width:48px;height:48px}
+  .modal.cresce{width:min(290px,calc(100vw - 24px));margin:0 12px calc(12px + env(safe-area-inset-bottom)) auto;padding:10px;border-radius:28px;transform-origin:calc(100% - 30px) calc(100% - 30px);animation:cresce .28s cubic-bezier(.2,.8,.2,1) both}
+  .modal.busca-m{display:flex;flex-direction:column-reverse}.busca-m .busca-r{display:flex;flex-direction:column-reverse}
+  .busca-m .busca-in{border-bottom:0;border-top:1px solid var(--line);padding:12px 8px 4px}
   .bnav button{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:var(--faint);font-size:10.5px;font-weight:700;padding:4px 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .bnav button svg{width:23px;height:23px}
   .bnav button.on{color:var(--text)}.bnav button.on svg{color:var(--olive)}
@@ -583,7 +592,7 @@ body.mod-aberto{overflow:hidden}
   .view-paciente .tabs{flex-basis:100%}
   .tab-notas #nv{display:none}
   .nota-ed .card-h{flex-wrap:wrap}.nota-ed .card-h .row-c{flex-wrap:wrap}
-  .view-paciente #nv{position:fixed;right:16px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:25;flex:none;padding:14px 20px;box-shadow:0 14px 30px -10px color-mix(in srgb,var(--olive) 70%,transparent)}
+  .view-paciente #nv{position:fixed;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:25;flex:none;padding:14px 20px;box-shadow:0 14px 30px -10px color-mix(in srgb,var(--olive) 70%,transparent)}
   .resumo .big{gap:18px}.resumo .big b{font-size:40px}
   .toolbar .search{max-width:none;flex-basis:100%}
   .toolbar .btn{flex:1}
@@ -619,9 +628,12 @@ body.mod-aberto{overflow:hidden}
   .gate{padding:16px}.gate-card{padding:32px 22px 26px}
   .gate-tema{top:calc(12px + env(safe-area-inset-top));right:12px;width:180px}
 }
+@keyframes cresce{from{transform:scale(.2);opacity:0}}
+@media (max-width:350px){.bnav button{font-size:9px}}
+@media (prefers-reduced-motion:reduce){.modal.cresce{animation:none}.bnav,.bplus,.bnav button>span{transition:none}}
 @keyframes sheet{from{transform:translateY(40px);opacity:0}}
 @media (hover:none){.tf .acts{opacity:1}.tilt.tilting{transform:none!important}.btn:hover{transform:none}}
-@media print{.bnav,.mtop{display:none!important}
+@media print{.bnav,.bplus,.mtop{display:none!important}
   @page{size:A4;margin:0}
   html,body{background:var(--pbg,#fff)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body::before{display:none!important}
@@ -1514,7 +1526,7 @@ function buscaRapida() {
       else if (e.key === "Enter" && lista[sel]) { close(); go("paciente", { id: lista[sel].id }); }
       else if (e.key === "Escape") close();
     };
-    draw(); setTimeout(() => q.focus(), 30);
+    draw(); q.focus(); // na hora do toque: o iPhone só abre o teclado assim
   });
 }
 addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && document.querySelector(".app")) { e.preventDefault(); buscaRapida(); } });
@@ -1530,6 +1542,22 @@ function menuMais() {
     m.querySelectorAll("[data-tema]").forEach(b => b.addEventListener("click", () => close()));
   });
 }
+
+/* celular: o + cresce e vira menu de atalhos; na ficha, já leva o paciente aberto */
+function menuCriar() {
+  const p = State.view === "paciente" ? State.patients.find(x => x.id === (State.param?.id || State.param)) : null;
+  const acoes = [["pacientes", "Novo paciente", () => patientForm()], ["tarefas", "Nova tarefa", () => tarefaForm(null, p ? { pid: p.id } : {})], ["cal", "Marcar consulta", () => consultaForm({}, p)], [null, "Buscar paciente", buscaRapida]];
+  modal(`<div class="mais">${acoes.map(([k, l]) => `<button>${k ? icon(k) : LUPA}<span>${l}</span></button>`).join("")}</div>`, (m, close) => {
+    m.querySelector(".modal").classList.add("cresce");
+    m.querySelectorAll(".mais button").forEach((b, i) => (b.onclick = () => { close(); acoes[i][2](); }));
+  });
+}
+let rolY = 0;
+addEventListener("scroll", () => {
+  const y = Math.max(0, Math.min(scrollY, document.documentElement.scrollHeight - innerHeight)); // ignora o "elástico" do iPhone
+  if (y > 40 && Math.abs(y - rolY) < 8) return;
+  $(".app")?.classList.toggle("rolou", y > 40 && y > rolY); rolY = y;
+}, { passive: true });
 
 function renderShell() {
   if (AGENTE) return; // tela do agente aberta: uma sincronização não pode trocar a tela
@@ -1548,9 +1576,10 @@ function renderShell() {
       <div class="top"><h1 id="title">${TITLES[State.view]}</h1><div class="right">${chipSync()}<span class="dt">${icon("cal")}${today}</span></div></div>
       <div class="content" id="view"></div></main>
     <nav class="bnav">${BNAV.map(([k, l]) => { const n = k === "tarefas" ? tarefasAlerta() : 0; return `<button data-v="${k}" class="${k === active ? "on" : ""}">${icon(k)}<span>${l}</span>${n ? `<i class="nb">${n}</i>` : ""}</button>`; }).join("")}
-      <button id="maisBtn" class="${["mensagens", "financeiro", "sincronizar", "config"].includes(active) ? "on" : ""}">${icon("menu")}<span>Mais</span>${pendentesAparelho() ? `<i class="nb am">${pendentesAparelho()}</i>` : ""}</button></nav></div>`;
+      <button id="maisBtn" class="${["mensagens", "financeiro", "sincronizar", "config"].includes(active) ? "on" : ""}">${icon("menu")}<span>Mais</span>${pendentesAparelho() ? `<i class="nb am">${pendentesAparelho()}</i>` : ""}</button></nav>
+    <button class="bplus" id="criarBtn" aria-label="Criar ou buscar">${icon("mais")}</button></div>`;
   root().querySelectorAll("[data-v]").forEach(b => (b.onclick = () => go(b.dataset.v)));
-  $("#maisBtn").onclick = menuMais; $(".main").scrollTop = 0;
+  $("#maisBtn").onclick = menuMais; $("#criarBtn").onclick = menuCriar; $(".main").scrollTop = 0;
   $("#lockBtn").onclick = lockNow; ligarTema(root()); $("#buscaBtn").onclick = buscaRapida;
   (VIEWS[State.view] || VIEWS.home)($("#view"));
   // celular: a semana da agenda desliza; já abre mostrando o dia de hoje
