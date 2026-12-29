@@ -49,8 +49,10 @@ for(const[pid,p]of Object.entries(pac)){if(!p||p.ativo!==true||!p.push)continue;
   if(!p.retorno||!lb.c)continue;
   const[q,mod,ok]=p.retorno.split(';'),[data,h]=q.split('T'),on={online:' online',presencial:' presencial'}[mod]||'',d=Math.round((Date.parse(data+'T12:00:00Z')-Date.parse(hoje+'T12:00:00Z'))/864e5),fim=Date.parse(`${data}T${h||'21:00'}:00-03:00`);
   const ini=d===0&&h?Math.max(6,Math.min(8,+h.slice(0,2)-2)):8;// consulta cedo: avisa até 2 h antes, nunca antes das 6h
+  // pediu outro horário no app e o Gabriel aceitou: conta uma vez
+  const cf=await api(`pac/${pid}/conf`);if(cf?.s==='remarcar'&&cf.n===q&&ok==='ok'&&d>=0&&hora>=8&&hora<=20&&av.n!==q&&await manda({titulo:'Novo horário confirmado',texto:`${SEM[new Date(data+'T12:00:00Z').getUTCDay()]}, ${data.slice(8)}/${data.slice(5,7)}${h?', às '+h:''}.`,tag:'retorno'},12*3600,'high')){av.n=q;continue}
   if(d<0||d>2||hora<ini||hora>20||T>=fim||av.r===`${hoje} ${q};${mod}`)continue;
-  const cf=await api(`pac/${pid}/conf`),sim=ok==='ok'||(cf?.s==='ok'&&cf.c===q);if((!sim&&cf?.s==='remarcar'&&cf.c===q)||(d===1&&sim))continue;// pediu para remarcar: quem resolve é o Gabriel. Véspera: só quem não confirmou
+  const sim=ok==='ok'||(cf?.s==='ok'&&cf.c===q);if((cf?.s==='remarcar'&&cf.c===q)||(d===1&&sim))continue;// pediu para remarcar: quem resolve é o Gabriel. Véspera: só quem não confirmou
   const as=h?', às '+h:'',link=d===0&&mod==='online'&&!!(await api(`pac/${pid}/link`));
   const m=d===2?{titulo:`Faltam 2 dias para a sua consulta${on}`,texto:`${SEM[new Date(data+'T12:00:00Z').getUTCDay()]}, ${data.slice(8)}/${data.slice(5,7)}${as}. ${sim?'Presença confirmada. Até lá!':'Confirme a sua presença no app.'}`}
     :d===1?{titulo:`Sua consulta${on} é amanhã${as}`,texto:'Confirme a sua presença no app. Leva um toque.'}
