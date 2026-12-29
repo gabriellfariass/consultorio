@@ -1,7 +1,8 @@
 // Lembretes do app do paciente (roda no GitHub Actions, de graça).
 // Água: no intervalo de cada paciente (2, 3 ou 4 h), das 8h às 20h (Brasília). Consulta: 2 dias antes, na véspera (só quem não confirmou) e no dia, no primeiro disparo a partir das 8h. Quarta, 18h: como foi a semana.
+// Refeições: até 30 min depois do horário (atrasou mais que isso, não vai). Plano: uma vez alguns dias antes e uma no dia, a partir das 9h. O paciente escolhe quais quer em pac/<pid>/lemb = {r:"07:00,12:30"|false,c,s,p}; sem o nó, tudo menos refeições.
 // pac/<pid>/retorno = "AAAA-MM-DDTHH:MM;online;ok" (online ou presencial; ok = confirmada) (sem hora marcada, nada depois do T); a Central atualiza sozinha quando a consulta é marcada, remarcada ou cancelada.
-// O GitHub pula e atrasa agendamentos, então nada depende da hora exata: avisos/<pid> = {a:último aviso de água, r:dia e consulta do último aviso de consulta, s:última pergunta de quarta}
+// O GitHub pula e atrasa agendamentos, então nada depende da hora exata: avisos/<pid> = {a:último aviso de água, r:dia e consulta do último aviso de consulta, s:última pergunta de quarta, f:última refeição avisada, p:último aviso do plano}
 // diz o que já saiu, e cada disparo manda só o que venceu.
 // Avisos do Gabriel (consulta, recado, plano): u/<uid>/av, montado pela Central. Os textos vêm trancados e só o aparelho dele abre; aqui só se veem
 // os horários. avisos/_<uid> = {c:{id: enviado em}, n: hora do último recado avisado}. Das 6h às 22h.
@@ -39,8 +40,13 @@ const SEM=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 for(const[pid,p]of Object.entries(pac)){if(!p||p.ativo!==true||!p.push)continue;const av=depois[pid]={...antes[pid]},manda=(m,TTL,urg)=>enviar(p.push,`pac/${pid}/push`,m,pid.slice(0,6)+'… '+m.tag,TTL,urg);
   const cada=p.agua===false?0:+p.agua>1?+p.agua:2;// 10 min de folga: um disparo adiantado não perde a vez
   if(dia&&cada&&T-(av.a||0)>=cada*3600e3-600e3){av.a=T;await manda({titulo:AGUA[hora%AGUA.length],texto:'Toque para ver a próxima refeição.',tag:'agua'},3600)}
-  if(quarta&&av.s!==hoje&&!(await api(`pac/${pid}/quieto`))&&(await api(`pac/${pid}/semana`))?.q!==hoje&&await manda({titulo:'Como foi a sua semana?',texto:'Conte no app como foi com a dieta. Se algo não funcionou, nós ajustamos.',tag:'semana'},4*3600))av.s=hoje;
-  if(!p.retorno)continue;
+  const lb={r:false,c:true,s:true,p:true,...await api(`pac/${pid}/lemb`)},min=hora*60+agora.getUTCMinutes();
+  const ref=String(lb.r||'').split(',').filter(h=>{const d=min-(+h.slice(0,2)*60+ +h.slice(3));return h&&d>=0&&d<30}).at(-1);
+  if(ref&&av.f!==`${hoje} ${ref}`&&await manda({titulo:'Hora da refeição',texto:`Está na hora da sua refeição das ${ref}. Toque para ver as opções.`,tag:'refeicao'},1800,'high'))av.f=`${hoje} ${ref}`;
+  if(lb.p&&hora>=9&&hora<=20){const[v,n]=((await api(`pac/${pid}/vence`))||'').split(';'),d=v?Math.round((Date.parse(v)-Date.parse(hoje))/864e5):-1,k=v+(d?'':' hoje');
+    if(d>=0&&d<=+n&&av.p!==k&&await manda({titulo:d?`Seu plano vence em ${d} dia${d>1?'s':''}`:'Seu plano vence hoje',texto:'Para continuar o acompanhamento, fale comigo sobre a renovação.',tag:'plano'},12*3600))av.p=k}
+  if(quarta&&lb.s&&av.s!==hoje&&!(await api(`pac/${pid}/quieto`))&&(await api(`pac/${pid}/semana`))?.q!==hoje&&await manda({titulo:'Como foi a sua semana?',texto:'Conte no app como foi com a dieta. Se algo não funcionou, nós ajustamos.',tag:'semana'},4*3600))av.s=hoje;
+  if(!p.retorno||!lb.c)continue;
   const[q,mod,ok]=p.retorno.split(';'),[data,h]=q.split('T'),on={online:' online',presencial:' presencial'}[mod]||'',d=Math.round((Date.parse(data+'T12:00:00Z')-Date.parse(hoje+'T12:00:00Z'))/864e5),fim=Date.parse(`${data}T${h||'21:00'}:00-03:00`);
   const ini=d===0&&h?Math.max(6,Math.min(8,+h.slice(0,2)-2)):8;// consulta cedo: avisa até 2 h antes, nunca antes das 6h
   if(d<0||d>2||hora<ini||hora>20||T>=fim||av.r===`${hoje} ${q};${mod}`)continue;

@@ -363,7 +363,7 @@ nav button.on svg{stroke:var(--ac)}
     <div style="height:1px;background:var(--ln);margin:8px 0"></div>
     <button class="row" style="width:100%;background:none;border:0;min-height:48px;text-align:left" role="switch" id="bCtrl" onclick="toggleCtrl()"><div class="sp"><div style="font-weight:700">Controle de água</div><div class="muted" id="stCtrl"></div></div><span class="sw" id="swCtrl"></span></button>
     <div style="height:1px;background:var(--ln);margin:8px 0"></div>
-    <button class="row" style="width:100%;background:none;border:0;min-height:48px;text-align:left" onclick="avisosAgua()"><div class="sp"><div style="font-weight:700">Lembrete de água</div><div class="muted" id="stAgua"></div></div><span class="muted" style="font-size:22px">›</span></button>
+    <button class="row" style="width:100%;background:none;border:0;min-height:48px;text-align:left" id="bLemb" onclick="lembretes()"><div class="sp"><div style="font-weight:700">Lembretes</div><div class="muted" id="stLemb"></div></div><span class="muted" style="font-size:22px">›</span></button>
     <div style="height:1px;background:var(--ln);margin:8px 0"></div>
     <button class="row" style="width:100%;background:none;border:0;min-height:48px;text-align:left" onclick="ativarAvisos()"><div class="sp"><div style="font-weight:700">Notificações</div><div class="muted" id="stNotif">Água e dia da consulta</div></div><span class="muted" style="font-size:22px">›</span></button>
   </div>
@@ -425,7 +425,7 @@ async function lerNo(pid){const r=await fetch(url('pac/'+pid),{cache:'no-store'}
 /* a data da consulta vale a do nó pac/<pid>/retorno, que a Central atualiza sozinha; com 10 letras é do formato antigo, só o dia. Formato: 2026-12-31T14:00;online;ok (ok = confirmada). link = Meet cifrado */
 async function abreCaixa(cx){const d=await decifra(S.key,cx),r=cx.retorno;if(r!=null&&r.length!==10){const[q,m,ok]=r.split(';');d.cons=q;d.retorno=q.replace(/T$/,'');d.mod={online:'Online',presencial:'Presencial'}[m]||'';d.ok=ok==='ok'}
   d.quieto=cx.quieto;d.link='';if(cx.link)try{d.link=(await decifra(S.key,cx.link)).u}catch(e){}return d}
-async function aplicarNo(no){NO=no;const cx={...no.box,retorno:no.retorno||'',link:no.link||null,quieto:!!no.quieto};DADOS=await abreCaixa(cx);localStorage.setItem('gfp-cache',JSON.stringify(cx));await receberMarcas();render();enviarMarcas();registraAcesso();
+async function aplicarNo(no){NO=no;const cx={...no.box,retorno:no.retorno||'',link:no.link||null,quieto:!!no.quieto};DADOS=await abreCaixa(cx);localStorage.setItem('gfp-cache',JSON.stringify(cx));await receberMarcas();render();enviarMarcas();registraAcesso();if(NO.lemb?.r&&horasRef()&&NO.lemb.r!==horasRef())salvaLb(lb());// a dieta mudou de horário
   /* a inscrição venceu no servidor: liga de novo sozinho */
   const k=localStorage.getItem('gfp-push');if(k&&!no.push?.[k]){localStorage.removeItem('gfp-push');statusNotif();concluiAvisos()}}
 /* pac/<pid>/visto = {em:último acesso,c:controle de água ligado}: é o "acessou o app" da Central. No máximo 1 por hora com a tela aberta */
@@ -490,19 +490,22 @@ function buscaR(){const q=semAc($('#bq').value.trim()),a=[];
 function confete(n){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;navigator.vibrate?.(12);
   for(let i=0;i<n;i++){const e=document.createElement('i'),g=Math.random()*6.28,d=60+Math.random()*130;e.className='conf';e.style.cssText=`left:50%;top:38%;background:${['#C9DB5A','#F6F6F4','#9A9A9C','#A9BC36'][i%4]}`;document.body.append(e);
     e.animate([{transform:'scale(1)',opacity:1},{transform:`translate(${Math.cos(g)*d}px,${Math.sin(g)*d+70}px) rotate(${g*200}deg) scale(.6)`,opacity:0}],{duration:800+Math.random()*500,easing:'cubic-bezier(.1,.8,.3,1)'}).onfinish=()=>e.remove()}}
-/* avisos ao abrir o app, um por vez, o mais importante primeiro: consulta (2 dias antes, véspera e dia), recado novo, pergunta de quarta e pedido dos lembretes.
-   Os dois últimos só se nada mais apareceu no dia. O fechado fica em gfp-a-avisos = {c:dia+consulta, r:recado, d:último dia em que apareceu algo} */
+/* avisos ao abrir o app, um por vez, o mais importante primeiro: consulta (2 dias antes, véspera e dia), recado novo, plano perto de vencer, pergunta de quarta e pedido dos lembretes.
+   Os três últimos só se nada mais apareceu no dia. O fechado fica em gfp-a-avisos = {c:dia+consulta, r:recado, p:vencimento, d:último dia em que apareceu algo} */
 let AVS=null;
-const CONVITES=[['ative os lembretes','Para não perder o horário da consulta. Leva um toque.'],['lembretes no celular','Água durante o dia e um aviso antes da consulta. Se preferir, desligue os de água em Ajustes.'],['sua consulta, sem esquecer','Ative os lembretes e receba um aviso 2 dias antes e no dia.']];
+const CONVITES=[['ative os lembretes','Para não perder o horário da consulta. Leva um toque.'],['lembretes no celular','Refeições, água e consultas. Você escolhe quais quer receber.'],['sua consulta, sem esquecer','Ative os lembretes e receba um aviso 2 dias antes e no dia.']];
 function avisar(){setTimeout(()=>{if(!S||!DADOS||document.querySelector('#guia.on,#folha.on,#atalhos.on,#anotar.on,#bq:focus'))return;
   const v=leL('gfp-a-avisos',{}),h=hojeISO(),d=diasConsulta(),rc=DADOS.recado,c=h+' '+DADOS.retorno+' '+DADOS.mod,r=rc?.texto?(rc.data||'')+' '+rc.texto:'',q=quartaApp();
   const bt=(t,f,k='sec')=>`<button class="btn ${k}" onclick="${f}">${t}</button>`,mostra=(t,corpo,bts,m)=>{abre(`<div class="row" style="margin:5px 0 8px"><h2 class="h sp" style="font-size:23px">${t}</h2><button class="ib" style="background:var(--card2);margin-right:-4px" aria-label="Fechar" onclick="fecha()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${corpo}<div style="display:grid;gap:8px;margin-top:16px">${bts}</div>`);AVS={...v,...m,d:h}};
   if(d!=null&&d<=2&&c!==v.c)return mostra(['é hoje','é amanhã','consulta em 2 dias'][d],consultaH(),confirmado()||pediuRemarcar()?(entrarH()||bt('Entendi','fecha()','l')):bt('Confirmar presença',"responde('ok')",'l')+bt('Preciso remarcar',"responde('remarcar')"),{c});
   if(r&&r!==v.r)return mostra('chegou recado',recadoH(),bt('Entendi','fecha()','l'),{r});
   if(v.d===h)return;
+  const pl=planoApp();if(pl&&pl.k!==v.p)return mostra(pl.d?`seu plano vence em ${pl.d} dia${pl.d>1?'s':''}`:'seu plano vence hoje','<p class="small">Para continuar o acompanhamento, fale comigo sobre a renovação.</p>',bt('Falar com o Gabriel',"fecha();zap('Oi, Gabriel! Quero falar sobre a renovação do meu plano. ')",'l')+bt('Entendi','fecha()'),{p:pl.k});
   if(q){const m=semConsulta();return mostra('como foi a sua semana?',`<p class="small">Se algo na dieta não funcionou, fale comigo e nós ajustamos.${m?' Aproveite para marcar a próxima consulta.':''}</p>`,bt('Falar com o Gabriel',"semana('zap')",'l')+bt('Está tudo certo',"semana('ok')"),{})}
   const cv=CONVITES[Math.floor(Date.parse(h)/864e5)%CONVITES.length];
   if(PODE()?!LIGADO():IOS&&!INSTALADO())PODE()?mostra(cv[0],`<p class="small">${cv[1]}</p>`,bt('Ativar lembretes','fecha();ativarAvisos()','l')+bt('Hoje não','fecha()'),{}):mostra('instale o app na tela inicial','<p class="small">Fica mais fácil de abrir, e é pelo ícone que os lembretes funcionam no iPhone.</p>',bt('Ver como faz','fecha();abrirGuia(0)','l')+bt('Hoje não','fecha()'),{})},500)}
+/* pac/<pid>/vence = "AAAA-MM-DD;7" (vencimento; dias de antecedência), gravado pela Central. Aparece uma vez antes e uma no dia */
+function planoApp(){const[v,n]=(NO?.vence||'').split(';');if(!v)return null;const d=Math.round((new Date(v+'T12:00')-new Date(hojeISO()+'T12:00'))/864e5);return d>=0&&d<=+n?{d,k:v+(d?'':' hoje')}:null}
 /* pergunta de quarta: das 18h de quarta até sexta, uma resposta por semana. "Não recebe mensagens" na Central também tira a pergunta */
 function quartaApp(){const n=new Date(),a=(n.getDay()+4)%7;if(a>2||(!a&&n.getHours()<18)||DADOS.quieto||!DADOS.dieta)return '';const q=hojeISO(diaMenos(a));return NO?.semana?.q===q||localStorage.getItem('gfp-a-semana')===q?'':q}
 function semana(s){const q=quartaApp();fecha();if(q){localStorage.setItem('gfp-a-semana',q);grava('semana',{q,s}).then(ok=>{if(!ok)localStorage.removeItem('gfp-a-semana')})}
@@ -536,7 +539,7 @@ function dataBR(iso){const[a,m,d]=iso.slice(0,10).split('-');return d+'/'+m+'/'+
 /* ---------- render ---------- */
 function render(){if(!DADOS)return;homeR();dietaR();evolR();comprasR();notasR();guiaR();
   $('#ver').textContent='gf. nutri · atualizado em '+(DADOS.atualizado?dataBR(DADOS.atualizado):'—');
-  $('#stAgua').textContent=cadaAgua()?`De ${cadaAgua()} em ${cadaAgua()} horas, das 8h às 20h`:'Desligado';statusNotif()}
+  $('#stLemb').textContent=resumoLb();statusNotif()}
 
 function feitas(d){try{return JSON.parse(localStorage.getItem('gfp-f-'+hojeISO(d))||'[]')}catch(e){return []}}
 const leL=(k,v)=>{try{return JSON.parse(localStorage.getItem(k))??v}catch(e){return v}};
@@ -725,7 +728,7 @@ function abrirGuia(p){const g=$('#guia');g.classList.add('on');const IOS=GIOS;
     <div class="card" style="margin-top:10px">${pas.map((x,i)=>`<div class="passo" style="${i?'':'border-top:0'}"><span class="nn">${i+1}</span><div><b>${x[0]}</b><span>${x[1]}</span></div></div>`).join('')}</div>
     ${PROMPT&&!IOS?'<button class="btn" onclick="instalar()" style="margin-bottom:10px">Instalar agora</button>':''}
     ${INSTALADO()?'<div class="nota" style="margin-bottom:10px">✓ O app já está instalado neste celular.</div>':''}`,
-   `<div class="gf" style="font-size:48px">gf<b>.</b></div><h1 class="h" style="font-size:28px;margin:22px 0 10px">lembretes<br>no celular</h1><p class="small" style="font-size:16px">Eu te aviso para beber água no intervalo que você escolher em Ajustes, das 8h às 20h, e da sua consulta, 2 dias antes e no dia.</p>
+   `<div class="gf" style="font-size:48px">gf<b>.</b></div><h1 class="h" style="font-size:28px;margin:22px 0 10px">lembretes<br>no celular</h1><p class="small" style="font-size:16px">Refeições, água, consultas, a pergunta de quarta e o vencimento do plano. Você escolhe quais quer receber.</p>
     ${GIOS&&!INSTALADO()?'<div class="nota" style="margin-top:18px">Abra o app pelo ícone gf. da tela inicial. No primeiro acesso ele já oferece os lembretes, é só um toque.</div>':`<div class="nota" style="margin-top:18px">O celular vai perguntar se pode enviar notificações. Toque em <b>Permitir</b>.</div>
     <div style="display:grid;gap:10px;margin-top:18px"><button class="btn" onclick="ativarAvisos()">Ativar lembretes</button></div>`}`];
   const so=p===1&&INSTALADO(),fim=p===telasG.length-1;
@@ -746,7 +749,7 @@ async function ativarAvisos(){if(!S)return;
   if(!PODE())return toast(IOS?'No iPhone, instale o app na tela inicial primeiro':'Seu navegador não suporta lembretes');
   let p='denied';try{p=await Notification.requestPermission()}catch(e){}
   if(p!=='granted'){statusNotif();if($('#guia').classList.contains('on'))fechaGuia();return p==='denied'?ajudaAvisos():undefined}
-  const er=await inscreve();toast(er||'Lembretes ativados ✓');if(!er&&$('#guia').classList.contains('on'))fechaGuia()}
+  const er=await inscreve();toast(er||'Lembretes ativados ✓');if(er)return;if($('#guia').classList.contains('on'))fechaGuia();if(!NO?.lemb)lembretes()}
 /* devolve o texto do erro, ou nada se deu certo */
 let INSC=null;const inscreve=()=>INSC||(INSC=inscreve1().finally(()=>{INSC=null;statusNotif()}));
 async function inscreve1(){const s=S;
@@ -763,8 +766,21 @@ function concluiAvisos(){if(S&&PODE()&&Notification.permission==='granted'&&!loc
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(DADOS)statusNotif();concluiAvisos()}});
 /* pac/<pid>/agua: false = sem aviso; true ou vazio = 2 em 2 h (como sempre foi); 3 ou 4 = horas */
 const cadaAgua=()=>NO?.agua===false?0:+NO?.agua>1?+NO.agua:2;
-function avisosAgua(){abre(`<h2 class="h" style="font-size:21px;margin:5px 0 3px">lembrete de água</h2><div class="small" style="margin-bottom:8px">Das 8h às 20h. Alguns avisos podem atrasar.</div><div role="radiogroup" aria-label="Intervalo do lembrete">${[2,3,4,0].map(v=>`<button class="sub" role="radio" aria-checked="${v===cadaAgua()}" onclick="mudaAviso(${v})"><span class="bx"></span><span>${v?`De ${v} em ${v} horas`:'Não quero receber'}</span></button>`).join('')}</div><button class="btn sec" style="margin-top:14px" onclick="fecha()">Fechar</button>`)}
-async function mudaAviso(v){if(!S)return;const n=v===2?true:v||false;try{const r=await fetch(url('pac/'+S.pid+'/agua'),{method:'PUT',body:JSON.stringify(n)});if(!r.ok)throw 0;NO.agua=n;render();fecha();toast(v?`Lembrete de ${v} em ${v} horas`:'Lembrete de água desligado')}catch(e){toast('Não deu para salvar. Confira a internet.')}}
+/* pac/<pid>/lemb = { r: horários das refeições ("07:00,12:30") ou false, c: consultas, s: quarta, p: plano }. Sem o nó: tudo menos refeições. A água continua em /agua */
+const hhmm=h=>{const m=hm(h);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const horasRef=()=>[...new Set((DADOS?.dieta?.refs||[]).map(r=>hhmm(r.hora)).filter(h=>/^([01]\d|2[0-3]):[0-5]\d$/.test(h)))].sort().slice(0,12).join(',');
+const lb=()=>{const l={r:false,c:true,s:true,p:true,...NO?.lemb};return {...l,r:!!l.r,a:cadaAgua()}};
+const LBS=[['r','Refeições'],['a','Água'],['c','Consultas'],['s','Pergunta de quarta'],['p','Plano perto de vencer']];
+function resumoLb(){const l=lb(),on=LBS.filter(([k])=>l[k]);return on.length===LBS.length?'Todos ligados':on.length?on.map(([,t],i)=>i?t.toLowerCase():t).join(', '):'Desligados'}
+function lembretes(){abre('<div id="lbs"></div>');pintaLb()}
+function pintaLb(){const l=lb(),e=$('#lbs');if(!e)return;const todos=LBS.every(([k])=>l[k]),tx={r:horasRef()?'Nos horários da sua dieta':'Quando a sua dieta for publicada',a:l.a?`De ${l.a} em ${l.a} horas, das 8h às 20h`:'Das 8h às 20h',c:'2 dias antes e no dia',s:'Às 18h, sobre a sua semana',p:'Alguns dias antes e no dia'};
+  const li=(k,t,d,on)=>`<button class="sub" style="font-weight:400" role="switch" aria-checked="${on}" onclick="mudaLb('${k}')"><span class="sp"><span style="display:block;font-weight:700">${t}</span>${d?`<span class="muted" style="display:block">${d}</span>`:''}</span><span class="sw${on?' on':''}"></span></button>`;
+  e.innerHTML=`<h2 class="h" style="font-size:21px;margin:5px 0 3px">lembretes</h2><div class="small" style="margin-bottom:8px">Escolha o que quer receber no celular.</div>${PODE()&&!LIGADO()?'<button class="btn" style="margin:6px 0 8px" onclick="fecha();ativarAvisos()">Ativar notificações</button>':''}${li('t','Todos','',todos)}${LBS.map(([k,t])=>li(k,t,tx[k],!!l[k])+(k==='a'&&l.a?`<div class="row" role="group" aria-label="Intervalo da água" style="gap:8px;padding-bottom:10px">${[2,3,4].map(h=>`<button class="chip${h===l.a?' on':''}" aria-pressed="${h===l.a}" style="flex:1;justify-content:center;min-height:42px" onclick="mudaLb('a',${h})">${h} em ${h} h</button>`).join('')}</div>`:'')).join('')}<button class="btn sec" style="margin-top:14px" onclick="fecha()">Pronto</button>`}
+let LBO=false;
+async function mudaLb(k,v){if(!S||LBO)return;LBO=true;const l=lb();if(k==='t'){const on=!LBS.every(([k])=>l[k]);LBS.forEach(([k])=>{if(k!=='a')l[k]=on});l.a=on?l.a||2:0}else l[k]=k==='a'?v||(l.a?0:2):!l[k];
+  const ok=await salvaLb(l);LBO=false;pintaLb();$('#stLemb').textContent=resumoLb();if(!ok)toast('Não deu para salvar. Confira a internet.')}
+async function salvaLb(l){const put=async(no,v)=>{const r=await fetch(url('pac/'+S.pid+'/'+no),{method:'PUT',body:JSON.stringify(v)});if(!r.ok)throw 0;NO[no]=v};
+  try{const n={r:l.r&&horasRef()||false,c:l.c,s:l.s,p:l.p};if(l.r&&!n.r)toast('As refeições entram quando a sua dieta for publicada');await put('lemb',n);if(l.a!==cadaAgua())await put('agua',l.a===2?true:l.a||false);return true}catch(e){return false}}
 
 /* ---------- início ---------- */
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
