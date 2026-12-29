@@ -456,6 +456,7 @@ table.t tr.tot td{font-weight:800;border-top:1px solid var(--line2)}
 
 /* ---------- tablet (e janelas médias): menu lateral fino ---------- */
 @media (max-width:1180px) and (min-width:701px){
+  .view-pacientes table.t :is(th,td):nth-child(2){display:none}.view-pacientes table.t :is(th,td){padding-left:7px;padding-right:7px}.view-pacientes .card{overflow-x:auto;padding-left:14px;padding-right:14px}.view-pacientes table.t .chip{font-size:11px;padding:3px 8px}
   .app{grid-template-columns:84px 1fr}
   .side{padding:18px 10px;margin:12px 0 12px 12px;border-radius:24px}
   .brand{padding:2px 0 22px;justify-content:center}
@@ -594,6 +595,7 @@ body.mod-aberto{overflow:hidden}
   .view-pacientes .who b,.view-pacientes .who small{overflow-wrap:anywhere}
   .view-pacientes table.t .chip{font-size:10.5px;padding:3px 8px}
   .view-pacientes table.t td:nth-child(4){display:block;padding-top:3px;text-align:right}
+  .view-pacientes table.t td:nth-child(7){display:block;grid-column:1/-1;padding-top:0}.view-pacientes table.t td:nth-child(7) .ct{display:flex;align-items:center;gap:8px;font-size:12px}.view-pacientes table.t td:nth-child(7) .ct-n{margin:0}
   .tf{gap:10px;padding:12px 14px}.tf .acts{display:none}.tf .tt b{font-size:14.5px}.tf .cd{padding:4px 9px;font-size:11.5px}
   .tf-new{grid-template-columns:1fr 1fr!important}.tf-new>:first-child{grid-column:span 2}
   .mais .tema span{display:inline}
@@ -723,7 +725,7 @@ body.mod-aberto{overflow:hidden}
 .pres-n{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;cursor:pointer;color:var(--text);text-align:left;width:100%}
 .pres-n span:not(.chip){flex:1;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pres-n svg{width:15px;height:15px;color:var(--muted)}
 /* home */
-#hQuadro{margin-bottom:16px}.qd-g{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px}.qd-h{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:4px 0 6px;border-bottom:1px solid var(--line)}.qd-g .who.line{padding:9px 6px}.badge.zero{opacity:.45}@media (max-width:900px){.qd-g{grid-template-columns:1fr}#hQuadro h3 .muted{display:none}}
+#hQuadro{margin-bottom:16px}.us-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 28px}.us-g .who{cursor:pointer}.us-g .who b,.us-g .who small{overflow-wrap:anywhere}@media (max-width:1180px) and (min-width:701px){.cf-r{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))}.cf-r>*{min-width:0}}.us-m summary{cursor:pointer;font-weight:600;font-size:13px;padding:10px 0;color:var(--muted)}.us-av{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13.5px}.us-av span{flex:1 1 240px}.qd-g{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px}.qd-h{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:4px 0 6px;border-bottom:1px solid var(--line)}.qd-g .who.line{padding:9px 6px}.badge.zero{opacity:.45}@media (max-width:900px){.qd-g{grid-template-columns:1fr}#hQuadro h3 .muted{display:none}}
 .hk{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:16px}
 .hk-c{cursor:pointer;padding:18px 22px}
 .hk-c b{display:block;font-size:40px;font-weight:800;letter-spacing:-.04em;line-height:1;margin:12px 0 6px}
@@ -819,7 +821,7 @@ h1,h2,h3{letter-spacing:-.025em}
   .view-home .content{display:flex;flex-direction:column;gap:12px}
   .view-home .h-grid2,.view-home .h-grid3{display:contents}
   .view-home .content>*,.view-home .card{margin-top:0!important;margin-bottom:0!important}
-  .view-home .h-top{order:-4}#hDuv{order:-3}.view-home .hk{order:-2}#hAgC,#hConf{order:-1}
+  .view-home .h-top{order:-4}#hDuv{order:-3}.view-home .hk{order:-2}#hAgC,#hConf,#hUso{order:-1}
   #hQuadro{order:1}#hProxC{order:2}#hSem{order:3}#hMsgs{order:4}
   .view-home .h-top{align-items:stretch;gap:18px;padding:20px 16px 14px;border-radius:24px;color:#F2EFE6;background:radial-gradient(120% 130% at 100% 0,#4A5230 0,#2E3620 58%);box-shadow:var(--shadow)}
   .h-top h1{font-size:27px;color:inherit}.h-top .label{color:#C3CF6A}
@@ -1508,6 +1510,7 @@ async function enterApp(senha) {
   if (senha) oferecerBio();
   if (MOBILE) processarCompartilhado();
   Nuvem.ligar(senha);
+  if (Avisos.pend) { Avisos.ir(Avisos.pend); Avisos.pend = null; }
 }
 
 function go(view, param = null) { State.view = view; State.param = param; renderShell(); }
@@ -1678,12 +1681,12 @@ const VIEWS = {
     const draw = () => {
       const q = $("#q", el).value.trim().toLowerCase();
       const ps = State.patients.filter(p => p.nome.toLowerCase().includes(q));
-      $("#list", el).innerHTML = ps.length ? `<table class="t"><tr><th>Nome</th><th>Idade</th><th>Plano</th><th>Consultas</th><th>Próxima consulta</th><th>Última avaliação</th></tr>
-        ${ps.map(p => { const l = lastEval(p), px = proxima(p); return `<tr class="click" data-id="${p.id}"><td>${quem(p)}</td><td>${ageAt(p.nascimento) ?? "—"}</td><td>${chipPlano(p)}${chipModalidade(p)}</td><td>${chipContagem(p)}</td><td>${px ? `${fmtDate(px.data)} <span class="muted">${hm(px.hora)}</span>` : '<span class="muted">—</span>'}</td><td>${l ? fmtDate(l.data) : '<span class="chip warn">sem avaliação</span>'}</td></tr>`; }).join("")}</table>`
+      $("#list", el).innerHTML = ps.length ? `<table class="t"><tr><th>Nome</th><th>Idade</th><th>Plano</th><th>Consultas</th><th>Próxima consulta</th><th>Última avaliação</th><th>App</th></tr>
+        ${ps.map(p => { const l = lastEval(p), px = proxima(p); return `<tr class="click" data-id="${p.id}"><td>${quem(p)}</td><td>${ageAt(p.nascimento) ?? "—"}</td><td>${chipPlano(p)}${chipModalidade(p)}</td><td>${chipContagem(p)}</td><td>${px ? `${fmtDate(px.data)} <span class="muted">${hm(px.hora)}</span>` : '<span class="muted">—</span>'}</td><td>${l ? fmtDate(l.data) : '<span class="chip warn">sem avaliação</span>'}</td><td><div class="ct" data-uso="${p.id}">${chipUso(p)}</div></td></tr>`; }).join("")}</table>`
         : `<div class="empty">${State.patients.length ? "Ninguém encontrado." : "Nenhum paciente cadastrado ainda."}</div>`;
       el.querySelectorAll("tr[data-id]").forEach(r => (r.onclick = () => go("paciente", r.dataset.id)));
     };
-    $("#q", el).oninput = draw; $("#np", el).onclick = () => patientForm(); $("#imp", el).onclick = importar; draw();
+    $("#q", el).oninput = draw; $("#np", el).onclick = () => patientForm(); $("#imp", el).onclick = importar; draw(); usoLer();
   },
 
   config(el) {
@@ -1694,7 +1697,8 @@ const VIEWS = {
       <div class="card"><h3>Código de recuperação</h3><p class="muted">Perdeu o papel com o código? Gere um novo (o antigo deixa de valer).</p><button class="btn ghost" id="rc">Gerar novo código</button></div>
       <div class="card"><h3>Pasta dos pacientes</h3><p class="muted">Pasta em uso: <b>${esc(Store.dir?.name)}</b>. Cada paciente fica numa subpasta com código (P001, P002…), com o arquivo trancado.</p></div>`}
       <div class="card"><h3>Bloqueio automático</h3><p class="muted">O app se bloqueia sozinho depois de 1 hora sem uso. Fechar e abrir o app dentro desse tempo não pede a senha de novo. O botão <b>Bloquear</b> tranca na hora.</p></div><div id="bioSlot" style="display:contents"></div>${cartaoModelo()}</div>
-      <div class="card" style="margin-top:16px"><h3>Agenda e avisos</h3><div class="row">
+      ${Avisos.cartao()}
+      <div class="card" style="margin-top:16px"><h3>Agenda e avisos</h3><div class="row cf-r">
         <div class="field"><span class="label">Agenda começa às</span><input class="num" id="cfI" value="${State.config.horaIni}"></div>
         <div class="field"><span class="label">Agenda termina às</span><input class="num" id="cfF" value="${State.config.horaFim}"></div>
         <div class="field"><span class="label">Avisar plano vencendo (dias antes)</span><input class="num" id="cfA" value="${State.config.avisoPlano}"></div>
@@ -1716,7 +1720,7 @@ const VIEWS = {
       await Store.saveConfig(c); toast("Configurações salvas.");
     };
     const gd = $("#cfGd", el); if (gd) gd.onclick = e => { e.preventDefault(); editarDicas(); };
-    ligarCartaoModelo(el);
+    ligarCartaoModelo(el); Avisos.ligarCartao(el);
     cartaoBio().then(h => { const s = $("#bioSlot", el); if (h && s) { s.innerHTML = h; ligarCartaoBio(el); } });
     $("#cfR", el).onclick = () => el.querySelectorAll("[data-msgk]").forEach(t => (t.value = MSG_PADRAO[t.dataset.msgk]));
     if (!MOBILE) $("#cp", el).onclick = () => modal(`<h2>Trocar senha</h2>
@@ -3462,6 +3466,7 @@ VIEWS.home = el => {
       <div class="card hk-c" id="hTarV"><span class="label">Tarefas a fazer</span><b data-count="${tAb.length}">${tAb.length}</b><small>${tHoje.length ? `${tHoje.length} para hoje ou atrasada${tHoje.length > 1 ? "s" : ""}` : "nada para hoje"}</small></div>
     </div>
 
+    <div id="hUso"></div>
     <div class="card fade ${State.quadroAberto ? "ab" : ""}" id="hQuadro"><div class="card-h"><h3>Quadro de ${mesNome} <span class="muted">· ativos que ainda não consultaram no mês</span></h3><span class="chip ${qd.sem.length ? "warn" : "ok"}">${qd.sem.length + qd.marc.length} de ${qd.ativos}</span></div>
       ${qd.ativos ? (qd.sem.length + qd.marc.length ? `<div class="qd-g">
         <div><div class="qd-h"><span class="label">Sem consulta marcada</span><span class="badge ${qd.sem.length ? "" : "zero"}">${qd.sem.length}</span></div>${qd.sem.length ? qd.sem.map(linhaQuadro).join("") : '<div class="empty" style="padding:18px 10px">Todos têm horário ✓</div>'}</div>
@@ -3494,7 +3499,7 @@ VIEWS.home = el => {
         ${outrasMsgs.slice(0, 4).map((m, i) => `<div class="who line">${avatar(m.p)}<div style="flex:1;min-width:0"><b>${esc(m.p.nome)}</b><small>${MSG_NOMES[m.tipo]}${m.c ? " · " + fmtDate(m.c.data) : ""}</small></div><button class="btn sm wa ic" data-msg="${i}" title="Abrir no WhatsApp">${icon("whats")}</button><button class="btn ghost sm ic" data-ok="${i}" title="Marcar como feita">${icon("check")}</button></div>`).join("")}
         ${avisos ? "" : '<div class="empty" style="padding:24px">Tudo em dia ✓</div>'}</div>
     </div>`;
-  contar(el); ligarTarefas(el);
+  contar(el); ligarTarefas(el); usoPintar(); usoLer();
   const novaCons = () => consultaForm({ data: H });
   $("#hMarcar", el).onclick = $("#hMarcar2", el).onclick = novaCons;
   $("#hPac", el).onclick = () => patientForm();
@@ -4099,6 +4104,7 @@ async function appMudarLogin(velho, c0, c) {
   const n = (await FB.get(appRef(velho))).val() || {}, troca = async v => appCifrar(c.key, await appDecifrar(c0.key, v)), por = (s, v) => FB.set(appRef(c.pid + "/" + s), v);
   if (n.agua != null) await por("agua", n.agua);
   if (n.push) await por("push", n.push);
+  if (n.visto) await por("visto", n.visto);
   if (!c0) return;
   if (n.marcas) await por("marcas", await troca(n.marcas));
   for (const [k, v] of Object.entries(n.notas || {})) await por("notas/" + k, { ...await troca(v), em: { ".sv": "timestamp" } });
@@ -4115,7 +4121,7 @@ async function appPublicar(p) {
   await FB.set(appRef(c.pid + "/retorno"), d.retorno ? d.retorno.slice(0, 10) : null);
   await FB.set(appRef(c.pid + "/ativo"), appAtivo(p));
   if (velho) await FB.remove(appRef(velho)); // tira o acesso antigo
-  delete a.antes; a.pid = c.pid; a.publicadoEm = new Date().toISOString(); a.ativo = appAtivo(p);
+  a.desde ||= hoje(); delete a.antes; a.pid = c.pid; a.publicadoEm = new Date().toISOString(); a.ativo = appAtivo(p);
   await Store.savePatient(p);
 }
 /* congelar/suspender o plano tira o acesso na hora; reativar devolve */
@@ -4184,6 +4190,171 @@ async function appRemover(p) {
   if (pid) { if (appSemNet()) { (State.config.appTirar ||= []).push(pid); await Store.saveConfig(State.config); } else await FB.remove(appRef(pid)); }
   delete p.app; await Store.savePatient(p);
 }
+
+/* ============================================================
+   USO DO APP E AVISOS PARA O GABRIEL
+   Uso: pac/<pid>/visto = {em: último acesso, c: controle de água ligado} (gravado pelo app do paciente) + marcas + notas.
+   Avisos no aparelho: u/<uid>/av/msg = {h, fila:{id:{de,ate,iv,ct}}, nomes:{pid:{iv,ct}}} e av/push/<aparelho>.
+   Os textos sobem trancados com config.avisosMim.k; quem envia (notificacoes/enviar.mjs) só vê os horários.
+   Quem abre o texto é o sw.js deste aparelho, com a chave não exportável guardada no idb "avisos".
+   ============================================================ */
+const DIAS_SEM = 3; // dias completos sem marcar até aparecer no Início
+const USO = { d: {}, em: 0, lendo: null, chaves: {} };
+/* as chaves do Firebase guardam a hora de criação: continua certa mesmo quando a anotação muda de login */
+const tsChave = k => [...k.slice(0, 8)].reduce((n, c) => n * 64 + "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz".indexOf(c), 0);
+function usoLer(forcar) {
+  if (USO.lendo) return USO.lendo;
+  if (appSemNet() || !Nuvem.on || (!forcar && Date.now() - USO.em < 120000)) return Promise.resolve();
+  return (USO.lendo = (async () => {
+    const d = {}, le = async s => (await FB.get(appRef(s))).val();
+    await Promise.all(State.patients.filter(p => p.app?.pid).map(async p => {
+      const pid = p.app.pid, [visto, box, notas, push] = await Promise.all(["visto", "marcas", "notas", "push"].map(s => le(pid + "/" + s)));
+      let marcas = {}; // null = existe, mas não abriu
+      if (box) try { const c = (USO.chaves[pid] ||= await appCredPub(p)); marcas = await appDecifrar(c.key, box); } catch { marcas = null; }
+      d[pid] = { visto, marcas, acessou: !!(visto || box || notas || push), notas: Object.keys(notas || {}).map(tsChave) };
+    }));
+    USO.d = d; USO.em = Date.now(); usoPintar();
+  })().catch(e => console.warn("uso do app", e)).finally(() => (USO.lendo = null)));
+}
+const diasTxt = n => n <= 0 ? "hoje" : n === 1 ? "ontem" : `há ${n} dias`;
+function chipUso(p) {
+  if (!p.app?.pid) return '<span class="muted">app não publicado</span>';
+  const u = USO.d[p.app.pid]; if (!u) return `<span class="muted">${Nuvem.ativada() ? "app: verificando…" : "app: ligue a nuvem"}</span>`;
+  return u.acessou ? `<span class="chip ok">acessou o app</span>${u.visto ? `<small class="ct-n">${diasTxt(diffDays(isoLocal(new Date(u.visto.em)), hoje()))}</small>` : ""}` : '<span class="chip warn">não acessou o app</span>';
+}
+/* o que a pessoa deixou de marcar. Só plano ativo, com dieta, que já entrou; água só com o controle ligado */
+function semMarcar(p) {
+  const u = USO.d[p.app?.pid]; if (!u?.acessou || !u.marcas || !p.app.dieta || !appAtivo(p)) return null;
+  const H = hoje(), m = u.marcas, ini = p.app.desde || p.app.dieta.em || (p.app.publicadoEm || H).slice(0, 10);
+  const volta = (p.plano?.congelamentos || []).at(-1)?.fim || ""; // tempo congelado não conta
+  const parado = tem => { const ult = Object.keys(m).filter(d => d <= H && tem(m[d])).sort().at(-1), n = diffDays([ult || ini, volta].sort().at(-1), H) - (ult > volta ? 1 : 0); return n >= DIAS_SEM ? { n, nunca: !ult } : null; };
+  const r = parado(x => x.f?.length), a = u.visto?.c === true ? parado(x => x.a > 0) : null;
+  if (!r && !a) return null;
+  const q = x => x.nunca ? "ainda não marcou" : `há ${x.n} dias sem marcar`;
+  const t = r && a ? (r.nunca === a.nunca && r.n === a.n ? `${q(r)} refeições nem água` : `${q(r)} refeições · ${q(a)} água`) : r ? `${q(r)} refeições` : `${q(a)} água`;
+  return { t, n: Math.max(r?.n || 0, a?.n || 0) };
+}
+const recadosNovos = p => (USO.d[p.app?.pid]?.notas || []).filter(t => t > (p.app.notasVistas || 0)).length;
+function cardUso() {
+  const ps = State.patients.filter(p => p.app?.pid), linhas = [];
+  for (const p of ps) { const n = recadosNovos(p); if (n) linhas.push([p, n === 1 ? "deixou um recado no app" : `deixou ${n} recados no app`, "ok", "ler", "r"]); }
+  for (const x of ps.map(p => ({ p, s: semMarcar(p) })).filter(x => x.s).sort((a, b) => b.s.n - a.s.n)) linhas.push([x.p, x.s.t, "warn", "ver", "p"]);
+  for (const p of ps) if (appAtivo(p) && USO.d[p.app.pid]?.acessou === false) linhas.push([p, "ainda não acessou o app", "", "ver", "p"]);
+  const li = ([p, t, c, r, ir]) => `<div class="who line click-row" data-uso-ir="${ir}:${p.uid}">${avatar(p)}<div style="flex:1;min-width:0"><b>${esc(p.nome)}</b><small>${t}</small></div><span class="chip ${c}">${r}</span></div>`;
+  const convite = Avisos.oferecer() ? `<div class="us-av"><span>Receba no aparelho os avisos de consulta, recado e plano vencendo.</span><button class="btn sm" id="avOn">Ligar avisos aqui</button><button class="btn ghost sm" id="avNao">Agora não</button></div>` : "";
+  if (!linhas.length && !convite) return "";
+  return `<div class="card fade" style="margin-bottom:16px"><div class="card-h"><h3>App dos pacientes</h3>${linhas.length ? `<span class="badge">${linhas.length}</span>` : ""}</div>${convite}
+    <div class="us-g">${linhas.slice(0, 6).map(li).join("")}</div>${linhas.length > 6 ? `<details class="us-m"><summary>Ver mais ${linhas.length - 6}</summary><div class="us-g">${linhas.slice(6).map(li).join("")}</div></details>` : ""}</div>`;
+}
+function usoPintar() {
+  document.querySelectorAll("[data-uso]").forEach(x => { const p = State.patients.find(q => q.id === x.dataset.uso); if (p) x.innerHTML = chipUso(p); });
+  const c = $("#hUso"); if (!c) return;
+  const ab = c.querySelector("details")?.open; c.innerHTML = cardUso(); if (ab && c.querySelector("details")) c.querySelector("details").open = true;
+  c.querySelectorAll("[data-uso-ir]").forEach(r => (r.onclick = () => Avisos.ir(r.dataset.usoIr)));
+  const l = $("#avOn", c); if (l) { l.onclick = async () => { l.disabled = true; await Avisos.ligar(); usoPintar(); }; $("#avNao", c).onclick = () => { localStorage.setItem("gf-avisos", "nao"); usoPintar(); }; }
+}
+
+const Avisos = {
+  LS: "gf-avisos", // código deste aparelho quando ligado; "nao" = dispensou o convite
+  _h: null,
+  cfg: () => ({ consulta: 60, recado: true, plano: true, nome: true, ...(State.config?.avisosMim || {}) }),
+  pode: () => "Notification" in window && "serviceWorker" in navigator && "PushManager" in window,
+  aqui() { const k = localStorage.getItem(this.LS); return !!k && k !== "nao" && this.pode() && Notification.permission === "granted"; },
+  oferecer() { return this.pode() && Notification.permission !== "denied" && !localStorage.getItem(this.LS) && !appSemNet(); },
+  async inscrever() {
+    const vapid = (await FB.get(FB.ref(Nuvem.db, "config/vapid"))).val(); if (!vapid) throw new Error("o envio ainda não está pronto no servidor");
+    const reg = await navigator.serviceWorker.ready, chave = _b64d(vapid.replace(/-/g, "+").replace(/_/g, "/") + "==".slice(0, (4 - vapid.length % 4) % 4));
+    let sub = await reg.pushManager.getSubscription();
+    if (sub?.options?.applicationServerKey && _b64e(new Uint8Array(sub.options.applicationServerKey)) !== _b64e(chave)) { await sub.unsubscribe(); sub = null; }
+    sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chave });
+    const j = sub.toJSON(), k = (await _hex(j.endpoint)).slice(0, 24), velho = localStorage.getItem(this.LS);
+    // "em" é quando ligou: recado anterior a isso não vira aviso
+    const em = (await FB.get(Nuvem.ref("av/push/" + k + "/em"))).val() || FB.serverTimestamp();
+    await FB.set(Nuvem.ref("av/push/" + k), { endpoint: j.endpoint, keys: j.keys, em });
+    if (velho && velho !== "nao" && velho !== k) await FB.remove(Nuvem.ref("av/push/" + velho));
+    localStorage.setItem(this.LS, k);
+  },
+  async ligar() {
+    try {
+      if (!this.pode()) return toast(/iPhone|iPad/.test(navigator.userAgent) ? "No iPhone, abra pelo ícone da tela inicial." : "Este navegador não recebe notificações.");
+      if (await Notification.requestPermission() !== "granted") return this.bloqueado();
+      if (appSemNet() || !Nuvem.on) return toast("Ligue a nuvem neste aparelho (Sincronização) para receber avisos.");
+      const c = State.config; if (!c.avisosMim?.k) { c.avisosMim = { ...this.cfg(), k: _b64e(crypto.getRandomValues(new Uint8Array(32))) }; await Store.saveConfig(c); }
+      await this.inscrever(); await this.publicar();
+      (await navigator.serviceWorker.ready).showNotification("Avisos ligados", { body: "Este aparelho vai receber os avisos da Central.", icon: "icon-192.png", tag: "gf-ligado" });
+      toast("Avisos ligados neste aparelho.");
+    } catch (e) { console.warn("avisos", e); toast("Não consegui ligar os avisos: " + (e.message || e)); }
+  },
+  /* depois de um "não", o aparelho não pergunta de novo: só pelos ajustes */
+  bloqueado() {
+    const ios = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    modal(`<h2>Avisos bloqueados neste aparelho</h2><p class="muted" style="line-height:1.6">${ios ? "Abra <b>Ajustes › Notificações</b>, toque em <b>Consultório</b> e ligue <b>Permitir Notificações</b>. Se ele não aparecer na lista, remova o ícone da tela inicial, adicione de novo pelo Safari e tente outra vez." : "Abra as configurações deste site no navegador (ícone ao lado do endereço) ou as do app Consultório no aparelho, permita as <b>Notificações</b> e tente outra vez."}</p><div class="actions"><button class="btn accent" id="x">Entendi</button></div>`, (m, close) => ($("#x", m).onclick = close));
+  },
+  async desligar() {
+    const k = localStorage.getItem(this.LS);
+    try { if (appSemNet()) throw new Error("sem internet"); await FB.remove(Nuvem.ref("av/push/" + k)); await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe(); }
+    catch (e) { return toast("Não consegui desligar: " + (e.message || e)); }
+    localStorage.setItem(this.LS, "nao"); toast("Avisos desligados neste aparelho.");
+  },
+  /* consultas dos próximos 60 dias e vencimentos. "de"/"ate": janela em que o aviso ainda faz sentido */
+  lista() {
+    const c = this.cfg(), agora = Date.now(), H = hoje(), out = [], ms = (d, h) => new Date(`${d}T${h}:00`).getTime();
+    const por = (id, de, ate, t, x, v) => { if (ate > agora) out.push({ id, de, ate, m: { t, x, v } }); };
+    if (+c.consulta) for (const q of todasConsultas()) {
+      if (!q.hora || q.data < H || q.data > addDays(H, 60) || !["aguardando", "confirmada"].includes(q.status)) continue;
+      const T = ms(q.data, q.hora), vespera = +c.consulta === 1440;
+      por(`c|${q.p.uid}|${q.id}|${q.data}|${q.hora}`, T - c.consulta * 60000, vespera ? ms(addDays(q.data, -1), "23:59") : T,
+        `Consulta ${vespera ? "amanhã " : ""}às ${hm(q.hora)}${c.nome ? " com " + q.p.nome : ""}`, `${TIPOS[q.tipo]?.[0] || "Consulta"}${q.status === "confirmada" ? " · confirmada" : ""}`, "a:");
+    }
+    if (c.plano) for (const p of State.patients) {
+      const i = planoInfo(p), n = State.config.avisoPlano ?? 7; if (!i?.vence || i.status !== "ativo" || i.vence < H || i.vence > addDays(H, 60 + n)) continue;
+      const quem = c.nome ? `Plano de ${p.nome}` : "Um plano", v = "p:" + p.uid;
+      if (n > 0) por(`p|${p.uid}|${i.vence}|antes`, ms(addDays(i.vence, -n), "09:00"), ms(addDays(i.vence, -1), "23:59"), `${quem} vence em ${fmtDate(i.vence)}`, "Toque para ver o plano na Central.", v);
+      por(`p|${p.uid}|${i.vence}|dia`, ms(i.vence, "09:00"), ms(i.vence, "23:59"), `${quem} vence hoje`, "Toque para ver o plano na Central.", v);
+    }
+    const nomes = c.recado ? State.patients.filter(p => p.app?.pid).map(p => ({ id: p.app.pid, m: { t: c.nome ? `Recado de ${p.nome}` : "Recado novo de paciente", x: "Toque para ler na Central.", v: "r:" + p.uid } })) : [];
+    return { fila: out, nomes };
+  },
+  async publicar() {
+    const k = State.config?.avisosMim?.k; if (!k || appSemNet() || !Nuvem.on) return;
+    const chave = await crypto.subtle.importKey("raw", _b64d(k), "AES-GCM", false, ["encrypt", "decrypt"]);
+    if (this.aqui()) await idb.set("avisos", chave);
+    const l = this.lista(), h = (await _hex(k + JSON.stringify(l))).slice(0, 24);
+    if (h === (this._h ??= (await FB.get(Nuvem.ref("av/msg/h"))).val())) return;
+    const msg = { h, fila: {}, nomes: {} };
+    for (const x of l.fila) msg.fila[(await _hex(k + x.id)).slice(0, 24)] = { de: x.de, ate: x.ate, ...await appCifrar(chave, x.m) };
+    for (const x of l.nomes) msg.nomes[x.id] = await appCifrar(chave, x.m);
+    await FB.set(Nuvem.ref("av/msg"), msg); this._h = h;
+  },
+  /* roda sempre que a nuvem confere: refaz a fila e renova a inscrição uma vez por abertura */
+  async conferir() {
+    if (!appSemNet() && this.aqui() && !this._ok) { this._ok = true; await this.inscrever().catch(e => console.warn("avisos", e)); }
+    await this.publicar(); usoLer();
+  },
+  /* destino do toque: a: = agenda, p:<uid> = plano, r:<uid> = recados */
+  ir(v) {
+    const [t, uid] = String(v || "").split(":"), p = State.patients.find(q => q.uid === uid);
+    if (t === "a") go("agenda"); else if (p) go("paciente", { id: p.id, tab: "plano", ...(t === "r" ? { ler: 1 } : {}) });
+  },
+  abrir(v) { if (document.querySelector(".app") && !document.querySelector(".modal-bg") && Store.master) this.ir(v); else this.pend = v; },
+  cartao() {
+    const c = this.cfg(), on = this.aqui(), op = (v, l) => `<option value="${v}" ${+c.consulta === v ? "selected" : ""}>${l}</option>`, ck = (k, l) => `<label class="ap-ck"><input type="checkbox" data-avk="${k}" ${c[k] ? "checked" : ""}> ${l}</label>`;
+    return `<div class="card" id="avC" style="margin-top:16px"><div class="card-h"><h3>Avisos para você</h3><span class="chip ${on ? "ok" : ""}">${on ? "ligados neste aparelho" : "desligados neste aparelho"}</span></div>
+      <div class="field" style="max-width:320px"><span class="label">Lembrete de consulta</span><select id="avT">${op(30, "30 minutos antes")}${op(60, "1 hora antes")}${op(120, "2 horas antes")}${op(1440, "1 dia antes")}${op(0, "Não avisar")}</select></div>
+      <div class="ap-ckl" style="margin:0 0 14px">${ck("recado", "Recado novo de paciente")}${ck("plano", "Plano perto de vencer")}${ck("nome", "Mostrar o nome do paciente")}</div>
+      <p class="muted" style="font-size:13px;line-height:1.5">As escolhas valem para todos os seus aparelhos. O nome aparece também com a tela bloqueada: desmarque se outras pessoas veem o seu celular.</p>
+      <button class="btn ${on ? "ghost" : "accent"}" id="avB">${on ? "Desligar neste aparelho" : "Ligar neste aparelho"}</button></div>`;
+  },
+  ligarCartao(el) {
+    const C_ = $("#avC", el), salvar = async (k, v) => { State.config.avisosMim = { ...this.cfg(), [k]: v }; await Store.saveConfig(State.config); toast("Salvo."); };
+    $("#avT", C_).onchange = e => salvar("consulta", +e.target.value);
+    C_.querySelectorAll("[data-avk]").forEach(x => (x.onchange = () => salvar(x.dataset.avk, x.checked)));
+    $("#avB", C_).onclick = async e => { e.target.disabled = true; await (this.aqui() ? this.desligar() : this.ligar()); C_.outerHTML = this.cartao(); this.ligarCartao(el); };
+  },
+};
+Avisos.pend = new URLSearchParams(location.search).get("ver");
+if (Avisos.pend) history.replaceState(null, "", location.pathname);
+navigator.serviceWorker?.addEventListener("message", e => { if (e.data?.ver) Avisos.abrir(e.data.ver); });
 
 /* lê o PDF da dieta (Nutrio ou modelo Farias) no próprio aparelho */
 async function lerPdfNutrio(file) {
@@ -4258,9 +4429,12 @@ function ligarCartaoApp(T, p) {
   };
   const ler = $("#apLer", C_); if (ler) ler.onclick = async () => {
     const L = $("#apNl", C_); L.textContent = "Buscando…";
-    try { const ns = await appNotas(p); L.innerHTML = ns.length ? ns.map(n => `<div class="ap-nota"><small class="muted">${n.em ? fmtDate(isoLocal(new Date(n.em))) : ""}${(n.tags || []).length ? " · " + n.tags.map(esc).join(", ") : ""}</small><p style="overflow-wrap:anywhere">${esc(n.tx || "")}</p></div>`).join("") : "Nenhuma anotação enviada ainda."; }
+    try { const ns = await appNotas(p); L.innerHTML = ns.length ? ns.map(n => `<div class="ap-nota"><small class="muted">${n.em ? fmtDate(isoLocal(new Date(n.em))) : ""}${(n.tags || []).length ? " · " + n.tags.map(esc).join(", ") : ""}</small><p style="overflow-wrap:anywhere">${esc(n.tx || "")}</p></div>`).join("") : "Nenhuma anotação enviada ainda.";
+      const v = Math.max(0, ...ns.map(n => tsChave(n.k))); if (v > (p.app.notasVistas || 0)) { p.app.notasVistas = v; await Store.savePatient(p); } }
     catch (er) { L.textContent = "Não consegui buscar: " + (er.message || er); }
   };
+  // veio de um recado novo: espera a nuvem conectar e já abre as anotações
+  if (ler && State.param?.ler) (async () => { delete State.param.ler; $("#apNl", C_).scrollIntoView({ block: "center" }); for (let i = 0; i < 40 && appSemNet(); i++) await new Promise(r => setTimeout(r, 300)); ler.click(); })();
 }
 
 /* ============================================================
@@ -4644,7 +4818,7 @@ const Nuvem = {
 
   /* algo mudou aqui: em instantes confere o que precisa subir */
   marcar() { if (this.on) this.agendarConferir(600); else atualizarSelo(); },
-  agendarConferir(ms) { clearTimeout(this._tConf); this._tConf = setTimeout(() => this.conferir().then(appPendencias).catch(e => console.warn("nuvem", e)), ms); },
+  agendarConferir(ms) { clearTimeout(this._tConf); this._tConf = setTimeout(() => this.conferir().then(appPendencias).then(() => Avisos.conferir()).catch(e => console.warn("nuvem", e)), ms); },
   async conferir() {
     if (!this.on || !Store.master) return;
     await this._proc;
