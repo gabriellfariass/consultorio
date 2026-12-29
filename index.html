@@ -695,6 +695,7 @@ table.t tr.tot td{font-weight:800;border-top:1px solid var(--line2)}
 
 
 /* ===== v17 · estrutura simplificada ===== */
+.fer{display:inline-block;padding:1px 9px;border-radius:99px;background:#96600F;color:#fff;font-size:12px;font-style:normal;font-weight:700;line-height:1.6}.ag-head .fer{font-size:10px;padding:0 6px}
 .ag-col.folga{background-color:rgba(127,127,127,.06);background-image:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px var(--h)),repeating-linear-gradient(135deg,rgba(127,127,127,.09) 0 1px,transparent 1px 10px)}
 .ag-head .folga span,.ag-head .folga b{color:var(--faint)}
 .ag-head .folga span::after{content:" · folga";text-transform:none;letter-spacing:0}
@@ -3054,7 +3055,7 @@ VIEWS.agenda = el => {
       <div class="ag-bar"><div class="row-c"><button class="btn ghost sm" id="prev">${icon("setaE")}</button><button class="btn ghost sm" id="hj">Hoje</button><button class="btn ghost sm" id="next">${icon("seta")}</button><h3 style="margin:0 0 0 8px">${titulo}</h3></div>
         <button class="btn accent" id="nova">${icon("mais")} Marcar consulta</button></div>
       <div class="ag-grid" style="--h:${PX_H}px">
-        <div class="ag-head"><div></div>${dias.map(d => `<div class="${d === hoje() ? "today" : ""}${folga(d) ? " folga" : ""}"><span>${DIAS[dt(d).getDay()]}</span><b>${+d.slice(8)}</b></div>`).join("")}</div>
+        <div class="ag-head"><div></div>${dias.map(d => `<div class="${d === hoje() ? "today" : ""}${folga(d) ? " folga" : ""}"><span>${DIAS[dt(d).getDay()]}</span><b>${+d.slice(8)}</b>${feriado(d) ? `<small><i class="fer" title="${feriado(d)}">Feriado</i></small>` : ""}</div>`).join("")}</div>
         <div class="ag-body">
           <div class="ag-hours">${horas.map(h => `<div>${String(h).padStart(2, "0")}h</div>`).join("")}</div>
           ${dias.map(d => `<div class="ag-col${d === hoje() ? " today" : ""}${folga(d) ? " folga" : ""}" data-d="${d}" style="height:${horas.length * PX_H}px">
@@ -3093,7 +3094,7 @@ function miniMes(ref) {
   for (let i = 0; i < 42; i++) { const d = addDays(ini, i); if (i >= 35 && d.slice(0, 7) !== ym) break; cells.push(d); }
   return `<div class="mm-h"><button class="btn ghost sm" data-mm="${addMonths(primeiro, -1)}">${icon("setaE")}</button><b>${mesLongo(ym)}</b><button class="btn ghost sm" data-mm="${addMonths(primeiro, 1)}">${icon("seta")}</button></div>
     <div class="mm">${["S", "T", "Q", "Q", "S", "S", "D"].map(x => `<span class="mm-w">${x}</span>`).join("")}
-    ${cells.map(d => `<button data-md="${d}" class="${d.slice(0, 7) !== ym ? "out" : ""} ${d === hoje() ? "today" : ""} ${d >= sem && d <= addDays(sem, 6) ? "wk" : ""} ${folga(d) ? "folga" : ""}">${+d.slice(8)}${cons.has(d) ? "<i></i>" : ""}</button>`).join("")}</div>`;
+    ${cells.map(d => `<button data-md="${d}" class="${d.slice(0, 7) !== ym ? "out" : ""} ${d === hoje() ? "today" : ""} ${d >= sem && d <= addDays(sem, 6) ? "wk" : ""} ${folga(d) ? "folga" : ""}"${feriado(d) ? ` title="Feriado: ${feriado(d)}" style="color:#B9781B;font-weight:800"` : ""}>${+d.slice(8)}${cons.has(d) ? "<i></i>" : ""}</button>`).join("")}</div>`;
 }
 
 /* ---------- marcar / editar consulta ---------- */
@@ -3101,6 +3102,11 @@ function miniMes(ref) {
 /* horários de atendimento: config.atende = { 0: null, 1: ["08:00", "20:00"], ... } (0 = domingo; null = não atende). Sem configurar: os horários que ele passou em 29/12/2026. config.atendeAte = último dia em que valem; depois dele o app não oferece horário */
 const ATENDE = { 0: null, 1: ["10:00", "20:00"], 2: null, 3: ["10:00", "20:00"], 4: null, 5: ["10:00", "15:00"], 6: ["14:00", "16:00"] };
 const atendeDia = d => (State.config?.atende || ATENDE)[d] || null, atendeAte = () => State.config?.atendeAte ?? "2027-02-28";
+const feriado = iso => { // nacionais, Carnaval, Corpus Christi e o estadual do ES (Nossa Senhora da Penha, 8 dias depois da Páscoa)
+  const fx = { "01-01": "Ano-Novo", "04-21": "Tiradentes", "05-01": "Dia do Trabalho", "09-07": "Independência", "10-12": "Nossa Senhora Aparecida", "11-02": "Finados", "11-15": "Proclamação da República", "11-20": "Consciência Negra", "12-25": "Natal" }[iso.slice(5)]; if (fx) return fx;
+  const Y = +iso.slice(0, 4), a = Y % 19, b = Math.floor(Y / 100), c = Y % 100, h = (19 * a + b - (b >> 2) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30, l = (32 + 2 * (b % 4) + 2 * (c >> 2) - h - c % 4) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), x = h + l - 7 * m + 114;
+  return { "-48": "Carnaval", "-47": "Carnaval", "-2": "Sexta-feira Santa", "0": "Páscoa", "8": "Nossa Senhora da Penha", "60": "Corpus Christi" }[Math.round((new Date(iso + "T12:00") - new Date(Y, Math.floor(x / 31) - 1, x % 31 + 1, 12)) / 864e5)] || "";
+};
 const folga = iso => !atendeDia(dt(iso).getDay());
 const _min = x => +x.slice(0, 2) * 60 + +x.slice(3, 5), pedidoDe = c => c.pedido && respWpp(c) === "duvida" ? c.pedido : "";
 /* cabe uma consulta de 1 hora? "menos" = a consulta que vai mudar de lugar (não conta como ocupada). O pedido de outro paciente segura o horário até ele responder */
@@ -3302,7 +3308,7 @@ function precisa() {
   for (const c of duvidas()) {
     const id = `${c.p.id}|${c.id}`, n = pedidoDe(c), rm = B(`data-rmc="${id}"`, "Mudar horário", "accent"), fica = btnResp(c, "ok", "Manter o atual");
     if (n && !c.wpp.conv) { const [d, x] = n.split("T"), livre = n > agoraISO() && horarioLivre(d, x, c.id);
-      add(c.p, `${N(c.p)} quer mudar a consulta de ${qd(c)}, para <b>${qd({ data: d, hora: x })}</b>.${livre ? "" : " Esse horário já não está livre."}`, (livre ? B(`data-ace="${id}"`, "Aceitar", "accent") : rm) + B(`data-cnv="${id}"`, "Conversar")); }
+      add(c.p, `${N(c.p)} quer mudar a consulta de ${qd(c)}, para <b>${qd({ data: d, hora: x })}</b>.${feriado(d) ? ` <span class="fer">Feriado: ${feriado(d)}</span>` : ""}${livre ? "" : " Esse horário já não está livre."}`, (livre ? B(`data-ace="${id}"`, "Aceitar", "accent") : rm) + B(`data-cnv="${id}"`, "Conversar")); }
     else if (n) add(c.p, `${N(c.p)} quer mudar a consulta de ${qd(c)}. Você já abriu a conversa. O que ficou combinado?`, rm + fica);
     else if (c.wpp.app) add(c.p, `${N(c.p)} pediu para remarcar a consulta de ${qd(c)}, e a conversa segue no seu WhatsApp.`, rm + fica);
     else add(c.p, `${N(c.p)} respondeu no WhatsApp sobre a consulta de ${qd(c)}, e não consegui resolver sozinho.`, fala(c.p) + btnResp(c, "ok", "Confirmar", "accent") + btnResp(c, "desfeito", "Deixar pendente"), "", c.wpp.txt ? `“${esc(c.wpp.txt)}”` : "");
