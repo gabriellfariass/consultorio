@@ -1662,7 +1662,7 @@ const VIEWS = {
         <div class="field"><span class="label">Seu WhatsApp (botão "falar comigo" do app)</span><input id="cfW" inputmode="tel" value="${esc(State.config.meuWhats || "5527999364196")}"></div>
         <div class="field"><span class="label">Link padrão do Meet (consultas online)</span><input id="cfMt" inputmode="url" value="${esc(State.config.meet || "")}" placeholder="https://meet.google.com/..."></div>
         <div class="field"><span class="label">Orientações do app (padrão para novos pacientes) · <a href="#" id="cfGd">editar textos padrão</a></span><div class="ap-ckl">${SECOES_APP.map(([k, l]) => `<label class="ap-ck"><input type="checkbox" data-gsec="${k}" ${secoesPadrao().includes(k) ? "checked" : ""}> ${l}</label>`).join("")}</div></div>
-        <div class="field"><span class="label">Retorno sugerido (dias depois)</span><input class="num" id="cfRt" value="${State.config.retornoDias ?? 30}"></div></div>`, State.param?.g !== "textos") + G("cfAv", "Avisos para você", "O que chega no seu aparelho", Avisos.cartao()) + G("cfTx", "Textos do WhatsApp", "As 3 versões de cada mensagem", `<p class="muted" style="margin-top:-6px;font-size:13px">Use as palavras entre chaves para o app preencher sozinho: {nome}, {saudacao} (bom dia/boa tarde/boa noite), {dia}, {hora}, {tipo}, {valor}, {plano}, {vencimento}. Cada mensagem tem 3 versões, e a Central reveza entre elas.</p>
+        <div class="field"><span class="label">Retorno sugerido (dias depois)</span><input class="num" id="cfRt" value="${State.config.retornoDias ?? 30}"></div></div>`, State.param?.g !== "textos") + G("cfAv", "Avisos para você", "O que chega no seu aparelho", Avisos.cartao()) + G("cfTx", "Textos do WhatsApp", "As 3 versões de cada mensagem", `<p class="muted" style="margin-top:-6px;font-size:13px">Use as palavras entre chaves para o app preencher sozinho: {nome}, {saudacao} (bom dia/boa tarde/boa noite), {dia}, {hora}, {tipo}, {valor}, {plano}, {vencimento}. {app} vira a abertura para quem tem o app e não respondeu por lá. Cada mensagem tem 3 versões, e a Central reveza entre elas.</p>
         ${Object.entries(CICLOS).map(([g, ks]) => `<details style="margin-bottom:14px"><summary style="cursor:pointer;font-weight:700;margin-bottom:10px">${NOME_CICLO[g]}</summary>${ks.map((k, i) => `<div class="field"><span class="label">Versão ${i + 1}</span><textarea class="ta" rows="4" data-msgk="${k}">${esc(State.config.msgs3?.[k] || MSG_PADRAO[k])}</textarea></div>`).join("")}</details>`).join("")}<button class="btn ghost" id="cfR">Voltar mensagens ao padrão</button>`) + G("cfSe", "Segurança e cópia dos dados", "Senha, bloqueio e cópia de segurança", `<div class="grid g2">
       ${MOBILE ? `<div class="card"><h3>Senha</h3><p class="muted">A senha é a mesma do PC. Para trocar, troque no PC.</p></div>
       <div class="card"><h3>Onde ficam os dados</h3><p class="muted">Só neste aparelho, dentro do navegador, trancados com a sua senha. Não apague os dados do site no navegador: o que ainda não foi enviado ao PC se perderia.</p></div>`
@@ -2323,18 +2323,21 @@ const pendentesPaciente = p => (p.consultas || []).filter(c => atendida(c) && c.
 /* ---------- mensagens de WhatsApp ---------- */
 /* 3 versões de cada mensagem, no mesmo tom: chave, chave2 e chave3. config.msgs3 = as que ele editou (config.msgs guardava as antigas, informais) */
 const MSG_PADRAO = {
-  confirmacao: "Olá, {nome}, {saudacao}! Sua consulta será {quando}, às {hora}. Você pode confirmar a presença, por favor?",
-  confirmacao2: "Olá, {nome}, {saudacao}! Passo para confirmar a sua consulta {quando}, às {hora}. Posso contar com a sua presença?",
-  confirmacao3: "Olá, {nome}, {saudacao}! O seu horário {quando}, às {hora}, está reservado. Pode me confirmar se está tudo certo?",
-  manha: "Olá, {nome}, {saudacao}! Passando para lembrar da sua consulta de hoje, às {hora}. Se houver algum imprevisto, me avise por aqui, por favor!",
-  manha2: "Olá, {nome}, {saudacao}! Sua consulta é hoje, às {hora}. Você confirma a presença?",
-  manha3: "Olá, {nome}, {saudacao}! Espero você hoje, às {hora}, para a nossa consulta. Está confirmado?",
-  semanal: "Olá, {nome}, {saudacao}! Como foi a sua semana com a alimentação? Se teve alguma dificuldade com o plano, me conte para ajustarmos juntos.",
-  semanal2: "Olá, {nome}, {saudacao}! Você tem conseguido seguir o plano direitinho? Se alguma coisa não estiver encaixando na rotina, podemos alterar!",
-  semanal3: "Olá, {nome}, {saudacao}! Ficou alguma dúvida sobre o plano, as trocas ou as quantidades? Estou à disposição para ajudar.",
-  marcar: "Olá, {nome}, {saudacao}! Vi que ainda não temos a sua próxima consulta marcada. Qual dia e horário ficam melhores para você?",
-  marcar2: "Olá, {nome}, {saudacao}! Gostaria de marcar a sua consulta para avaliarmos a evolução e fazermos os ajustes necessários. Qual dia seria bom para você?",
-  marcar3: "Olá, {nome}, {saudacao}! Estou organizando a agenda e gostaria de reservar o seu horário. Você prefere manhã, tarde ou noite?",
+  app: "Reparei que você não conseguiu responder pelo app.",
+  app2: "Vi que você ainda não respondeu pelo app.",
+  app3: "Como não recebi a sua resposta pelo app, escrevo por aqui.",
+  confirmacao: "Olá, {nome}, {saudacao}! {app}Sua consulta será {quando}, às {hora}. Você pode confirmar a presença, por favor?",
+  confirmacao2: "Olá, {nome}, {saudacao}! {app}Passo para confirmar a sua consulta {quando}, às {hora}. Posso contar com a sua presença?",
+  confirmacao3: "Olá, {nome}, {saudacao}! {app}O seu horário {quando}, às {hora}, está reservado. Pode me confirmar se está tudo certo?",
+  manha: "Olá, {nome}, {saudacao}! {app}Passando para lembrar da sua consulta de hoje, às {hora}. Se houver algum imprevisto, me avise por aqui, por favor!",
+  manha2: "Olá, {nome}, {saudacao}! {app}Sua consulta é hoje, às {hora}. Você confirma a presença?",
+  manha3: "Olá, {nome}, {saudacao}! {app}Espero você hoje, às {hora}, para a nossa consulta. Está confirmado?",
+  semanal: "Olá, {nome}, {saudacao}! {app}Como foi a sua semana com a alimentação? Se teve alguma dificuldade com o plano, me conte para ajustarmos juntos.",
+  semanal2: "Olá, {nome}, {saudacao}! {app}Você tem conseguido seguir o plano direitinho? Se alguma coisa não estiver encaixando na rotina, podemos alterar!",
+  semanal3: "Olá, {nome}, {saudacao}! {app}Ficou alguma dúvida sobre o plano, as trocas ou as quantidades? Estou à disposição para ajudar.",
+  marcar: "Olá, {nome}, {saudacao}! {app}Vi que ainda não temos a sua próxima consulta marcada. Qual dia e horário ficam melhores para você?",
+  marcar2: "Olá, {nome}, {saudacao}! {app}Gostaria de marcar a sua consulta para avaliarmos a evolução e fazermos os ajustes necessários. Qual dia seria bom para você?",
+  marcar3: "Olá, {nome}, {saudacao}! {app}Estou organizando a agenda e gostaria de reservar o seu horário. Você prefere manhã, tarde ou noite?",
   sumido: "Olá, {nome}, {saudacao}! Tudo certo por aí?",
   sumido2: "Olá, {nome}, {saudacao}! Queria saber como você está. Está com alguma dificuldade em relação ao plano? Me conte e encontramos um caminho mais simples.",
   sumido3: "Olá, {nome}, {saudacao}! Ainda não tive o seu retorno. Está tudo bem? Quando puder, me escreva por aqui, por favor.",
@@ -2347,9 +2350,9 @@ const MSG_PADRAO = {
   acompanhamento: "Olá, {nome}, {saudacao}! Como está sendo a adaptação ao plano alimentar? Se tiver alguma dúvida, estou à disposição.",
   acompanhamento2: "Olá, {nome}, {saudacao}! Como foram os primeiros dias depois da consulta? Se algo não estiver funcionando, podemos ajustar.",
   acompanhamento3: "Olá, {nome}, {saudacao}! Você está conseguindo seguir o plano? Ficou alguma dúvida desde a nossa consulta?",
-  plano: "Olá, {nome}, {saudacao}! Seu plano {plano} {vence} em {vencimento}. Gostaria de renovar para darmos continuidade ao acompanhamento?",
-  plano2: "Olá, {nome}, {saudacao}! Passo para avisar que o seu plano {plano} {vence} em {vencimento}. Se quiser renovar, é só me responder por aqui.",
-  plano3: "Olá, {nome}, {saudacao}! O seu plano {plano} {vence} em {vencimento}. Podemos conversar sobre a renovação?",
+  plano: "Olá, {nome}, {saudacao}! {app}Seu plano {plano} {vence} em {vencimento}. Gostaria de renovar para darmos continuidade ao acompanhamento?",
+  plano2: "Olá, {nome}, {saudacao}! {app}Passo para avisar que o seu plano {plano} {vence} em {vencimento}. Se quiser renovar, é só me responder por aqui.",
+  plano3: "Olá, {nome}, {saudacao}! {app}O seu plano {plano} {vence} em {vencimento}. Podemos conversar sobre a renovação?",
   cobranca: "Olá, {nome}, {saudacao}! O pagamento da consulta de {dia} ({valor}) ainda está em aberto. Você consegue acertar, por favor?",
   cobranca2: "Olá, {nome}, {saudacao}! Passo para lembrar do pagamento da consulta de {dia}, no valor de {valor}. Se já tiver pago, desconsidere esta mensagem.",
   cobranca3: "Olá, {nome}, {saudacao}! Consta em aberto o pagamento da consulta de {dia} ({valor}). Se precisar combinar outra data, é só me avisar.",
@@ -2357,7 +2360,7 @@ const MSG_PADRAO = {
   aniversario2: "Olá, {nome}, {saudacao}! Parabéns pelo seu dia! Desejo saúde e muitas conquistas.",
   aniversario3: "Olá, {nome}, {saudacao}! Feliz aniversário! Que este novo ano traga saúde e bons resultados.",
 };
-const NOME_CICLO = { confirmacao: "Confirmação na véspera", manha: "Confirmação no dia, às 8h", semanal: "Quarta: como está a dieta", marcar: "Quarta: chamar para marcar", sumido: "Quarta: não respondeu à última", voltar: "Congelados: convite para voltar", lembrete: "Lembrete de consulta", acompanhamento: "Acompanhamento depois da consulta", plano: "Plano vencendo", cobranca: "Pagamento pendente", aniversario: "Aniversário" };
+const NOME_CICLO = { app: "Abertura para quem não respondeu pelo app", confirmacao: "Confirmação na véspera", manha: "Confirmação no dia, às 8h", semanal: "Quarta: como está a dieta", marcar: "Quarta: chamar para marcar", sumido: "Quarta: não respondeu à última", voltar: "Congelados: convite para voltar", lembrete: "Lembrete de consulta", acompanhamento: "Acompanhamento depois da consulta", plano: "Plano vencendo", cobranca: "Pagamento pendente", aniversario: "Aniversário" };
 const CICLOS = Object.fromEntries(Object.keys(NOME_CICLO).map(k => [k, [k, k + "2", k + "3"]]));
 /* na quarta, quem chama escolhe a versão (cicloQuarta). Nas outras, ela muda de uma consulta para a outra ou, sem consulta, de um mês para o outro */
 const FILA_Q = ["semanal", "marcar", "voltar", "sumido"];
@@ -2368,8 +2371,8 @@ function diaExtenso(iso) { const d = dt(iso); return `${["domingo", "segunda", "
 function quandoTxt(iso) { const d = diffDays(hoje(), iso); return d === 0 ? "hoje" : d === 1 ? "amanhã" : (dt(iso).getDay() === 0 || dt(iso).getDay() === 6 ? "no " : "na ") + diaExtenso(iso).replace("sábado", "sábado").replace(/^(segunda|terça|quarta|quinta|sexta)/, "$1-feira"); }
 function montarMsg(tipo, p, c, h) { // h = hora do envio, quando programado
   const k = versaoDe(tipo, p, c), t = State.config?.msgs3?.[k] || MSG_PADRAO[k];
-  const i = planoInfo(p);
-  const vars = { nome: primeiroNome(p.nome), saudacao: saudacao(h), dia: c ? diaExtenso(c.data) : "", hora: c ? hm(c.hora) : "", tipo: c ? TIPOS[c.tipo]?.[0].toLowerCase() || "consulta" : "",
+  const i = planoInfo(p), ab = noApp(p) && "app" + (k.match(/\d$/)?.[0] || ""); // {app}: só para quem tem o app
+  const vars = { app: ab ? (State.config?.msgs3?.[ab] || MSG_PADRAO[ab]) + " " : "", nome: primeiroNome(p.nome), saudacao: saudacao(h), dia: c ? diaExtenso(c.data) : "", hora: c ? hm(c.hora) : "", tipo: c ? TIPOS[c.tipo]?.[0].toLowerCase() || "consulta" : "",
     valor: c ? brl(valorDe(c, p)) : "", plano: i ? i.nome.toLowerCase() : "", vencimento: i?.vence ? fmtDate(i.vence) : "",
     vence: i?.vence && i.vence < hoje() ? "venceu" : "vence", quando: c ? quandoTxt(c.data) : "" };
   const at = c && ["confirmacao", "manha"].includes(tipo) && modDe(c, p), lk = at && linkDe(c, p);
@@ -2413,13 +2416,13 @@ async function registrarResposta(x, resp) {
 function textosDe(x, seg = x.p.acomp?.seg || 0) {
   return x.grupo !== "voltar" && seg ? { ks: CICLOS["sumido"], i: textoQuarta(x.p, "sumido"), sumido: true } : { ks: CICLOS[x.grupo], i: textoQuarta(x.p, x.grupo) };
 }
-/* fila de quarta: ativos; sem consulta no mês, sem horário marcado e sem consulta recente = chamar para marcar */
+/* fila de quarta: o app pergunta na quarta; na quinta e na sexta entra quem não respondeu lá. Quem não tem o app entra na quarta. Ativos; sem consulta no mês, sem horário marcado e sem consulta recente = chamar para marcar */
 function filaQuarta(H = hoje()) {
   const dow = dt(H).getDay(), data = addDays(H, dow >= 3 && dow <= 5 ? 3 - dow : (3 - dow + 7) % 7), chave = "semanal:" + data;
-  const itens = State.patients.filter(p => p.plano?.status === "ativo" && !p.semMsg && !temApp(p)).map(p => {
+  const itens = State.patients.filter(p => p.plano?.status === "ativo" && !p.semMsg && (!noApp(p) || p.msgs?.[chave] || (dow >= 4 && dow <= 5 && USO.d[p.app.pid] && USO.d[p.app.pid].semana?.q !== data))).map(p => {
     const u = ultima(p), prox = proxima(p), dias = u ? diffDays(u.data, H) : null;
     const grupo = prox || (u && (u.data.slice(0, 7) === H.slice(0, 7) || dias < DIAS_COBRAR)) ? "semanal" : "marcar";
-    const info = [u ? `última consulta há ${dias} dia${dias === 1 ? "" : "s"}` : "nenhuma consulta registrada", prox ? `marcada ${diaExtenso(prox.data)}` : "", p.acomp?.seg ? `${p.acomp.seg} sem resposta` : "", foneWa(p.telefone) ? "" : "sem WhatsApp no cadastro"].filter(Boolean).join(" · ");
+    const info = [noApp(p) ? "não respondeu no app" : "", u ? `última consulta há ${dias} dia${dias === 1 ? "" : "s"}` : "nenhuma consulta registrada", prox ? `marcada ${diaExtenso(prox.data)}` : "", p.acomp?.seg ? `${p.acomp.seg} sem resposta` : "", foneWa(p.telefone) ? "" : "sem WhatsApp no cadastro"].filter(Boolean).join(" · ");
     return { p, grupo, info, feito: !!p.msgs?.[chave] };
   });
   for (const p of State.patients.filter(p => congelado(p) && !p.semMsg)) {
@@ -2493,7 +2496,7 @@ const horaConf = c => c.data === hoje() || c.hora < CEDO; // já está na hora d
 /* p.semMsg = não recebe nenhuma mensagem: fica fora das filas, do agente e das sugestões */
 async function semMensagem(p, v) { if (v) p.semMsg = true; else delete p.semMsg; await Store.savePatient(p); toast(v ? `${primeiroNome(p.nome)} não recebe mais mensagens.` : `${primeiroNome(p.nome)} volta a receber mensagens.`); renderShell(); }
 /* toda quarta às 18h: p.quarta = recebe pelo agente. config.autoQuarta = a Central se prepara sozinha */
-const HORA_QUARTA = "18:00", podeQuarta = p => !p.semMsg && !temApp(p) && (p.plano?.status === "ativo" || congelado(p));
+const HORA_QUARTA = "18:00", podeQuarta = p => !p.semMsg && !noApp(p) && (p.plano?.status === "ativo" || congelado(p));
 const hojeAs = h => new Date(`${hoje()}T${h}:00`).getTime(), ehQuarta = () => dt(hoje()).getDay() === 3;
 function textosAgente(x, h) {
   const t = textosDe(x, pendente(x) ? 0 : undefined), o = { texto: montarMsg(t.ks[t.i], x.p, null, h), i: t.i, i2: t.i }, seg = (x.p.acomp?.seg || 0) + 1;
@@ -2579,7 +2582,7 @@ VIEWS.mensagens = el => {
     ${cat === "lista" ? `<div class="card fade"><div class="card-h"><h3>Quem recebe toda quarta às 18h</h3><button class="btn ghost sm" id="lqT" style="flex:none">${nLista === listaQ.length ? "Desmarcar todos" : "Marcar todos"}</button></div>
       <label class="ap-ck" style="align-items:flex-start;margin-bottom:10px"><input type="checkbox" id="lqA" style="flex:none" ${State.config?.autoQuarta ? "checked" : ""}><span><b>Programar toda quarta, 18h.</b> Abra a Central na quarta e deixe a aba aberta. Quando você parar de usar, ela entra na tela do agente e espera as 18h. Desligado, você inicia pelo botão Ativar agente.</span></label>
       ${listaQ.map(p => `<div class="who line" style="flex-wrap:wrap"><label class="who" style="flex:1;min-width:190px;cursor:pointer"><input type="checkbox" data-lq="${p.id}" ${p.quarta ? "checked" : ""}>${avatar(p)}<div style="flex:1;min-width:0"><b>${esc(p.nome)}</b><small>${[congelado(p) ? "congelado" : "", foneWa(p.telefone) ? "" : "sem WhatsApp no cadastro"].filter(Boolean).join(" · ")}</small></div></label></div>`).join("") || '<div class="empty" style="padding:18px 10px">Nenhum paciente ativo ou congelado.</div>'}</div>` : cat === "confirmar" ? `<div class="card fade"><div class="card-h"><p class="muted" style="margin:0;font-size:13px">No dia, às 8h, vai só para quem não confirmou no app. Consulta antes das 10h: na véspera, às 18h.</p><button class="btn ghost sm" id="mqT" style="flex:none">Editar textos</button></div>${listaConfirmar(conf)}</div>
-    ` : `<div class="card fade"><div class="card-h"><p class="muted" style="margin:0;font-size:13px">${{ semanal: "Ativos que consultaram no mês ou já têm horário marcado.", marcar: `Ativos sem consulta no mês, sem horário marcado e há ${DIAS_COBRAR} dias ou mais da última.`, voltar: `Um convite por mês, a partir de ${DIAS_CONVITE} dias de congelamento. Para depois de ${MAX_SEM_RESPOSTA} seguidos sem resposta.` }[cat]}</p><button class="btn ghost sm" id="mqT" style="flex:none">Editar textos</button></div>
+    ` : `<div class="card fade"><div class="card-h"><p class="muted" style="margin:0;font-size:13px">${{ semanal: "O app pergunta na quarta. Na quinta, quem não respondeu aparece aqui. Quem não tem o app entra já na quarta.", marcar: `Ativos sem consulta no mês, sem horário marcado e há ${DIAS_COBRAR} dias ou mais da última.`, voltar: `Um convite por mês, a partir de ${DIAS_CONVITE} dias de congelamento. Para depois de ${MAX_SEM_RESPOSTA} seguidos sem resposta.` }[cat]}</p><button class="btn ghost sm" id="mqT" style="flex:none">Editar textos</button></div>
       ${falta.map(linha).join("") || `<div class="empty" style="padding:18px 10px">${xs.length ? "Todos já receberam ✓" : "Ninguém para enviar nesta quarta."}</div>`}${feitas.map(linha).join("")}</div>`}
     ${cat === "lista" ? `<div class="card fade" id="nmC" style="margin-top:16px"><div class="card-h"><h3>Não recebem mensagens</h3></div><p class="muted" style="margin:0 0 10px;font-size:13px">Ficam fora de tudo: quarta, confirmação, convites e agente.</p>${State.patients.filter(p => p.semMsg).map(p => `<div class="who line">${avatar(p)}<b style="flex:1;min-width:0">${esc(p.nome)}</b><button class="btn ghost sm" data-nm="${p.id}">Voltar a enviar</button></div>`).join("")}<select class="ta" id="nmA" style="width:auto;max-width:100%;margin-top:10px"><option value="">Adicionar paciente…</option>${State.patients.filter(p => !p.semMsg).map(p => `<option value="${p.id}">${esc(p.nome)}</option>`).join("")}</select></div>` : ""}
     ${cat === "semanal" ? cardSemanaApp() : ""}
@@ -2788,8 +2791,8 @@ function revisarAgente() {
   const dataDe = (g, it) => g.k === "manha" ? it.c.data : H, itens = gr.flatMap(g => g.its.map(it => ({ ...it, g })));
   modal(`<h2>Revisar antes de ativar o agente</h2><p class="sub">Na quarta, vêm marcadas as pessoas da lista "Toda quarta, 18h". Mude quem quiser e ajuste os textos. O agente só envia o que estiver aqui.</p>
     <div class="ag-md"><label><input type="radio" name="agMd" value="agora" checked><span><b>Iniciar agora</b><small>Você cola o pedido no Claude e ele começa na hora.</small></span></label><label><input type="radio" name="agMd" value="prog"><span><b>Programar</b><small>A tela espera o horário e a tarefa agendada do Claude envia.</small></span></label></div>
-    <div class="ag-rev">${gr.map(g => `<div class="row-c ag-g" data-g="${g.k}" style="justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 0"><label class="ap-ck"><input type="checkbox" data-todos ${g.k !== "quarta" || g.its.some(it => it.p.quarta) ? "checked" : ""}><b>${g.l} (${g.its.length})</b></label><label class="ap-ck" data-hr>Enviar às <input type="time" class="ta" style="width:auto;padding:6px 10px" data-hora value="${g.k === "vespera" ? HORA_VESPERA : g.k === "manha" ? HORA_MANHA : g.k === "quarta" && ehQuarta() && Date.now() < hojeAs(HORA_QUARTA) ? HORA_QUARTA : ""}"></label></div>
-      ${itens.map((it, k) => it.g !== g ? "" : `<div class="ag-it ${it.x && !it.p.quarta ? "off" : ""}" data-k="${k}"><label class="who" style="cursor:pointer"><input type="checkbox" ${it.x && !it.p.quarta ? "" : "checked"}><div style="flex:1;min-width:0"><b>${esc(it.p.nome)}</b><small>${it.info}</small></div><span class="chip ${it.chip[1]}">${it.chip[0]}</span></label>${it.tipo === "resp" ? "" : '<textarea class="ta" rows="3" data-t="1"></textarea>'}${it.x && it.x.grupo !== "voltar" && pendente(it.x) && (it.p.acomp.seg || 0) + 1 < MAX_SEG ? '<small class="muted">Se não respondeu à última:</small><textarea class="ta" rows="2" data-t="2"></textarea>' : ""}</div>`).join("")}`).join("")}</div>
+    <div class="ag-rev">${gr.map(g => `<div class="row-c ag-g" data-g="${g.k}" style="justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 0"><label class="ap-ck"><input type="checkbox" data-todos ${g.k !== "quarta" || g.its.some(it => it.p.quarta || noApp(it.p)) ? "checked" : ""}><b>${g.l} (${g.its.length})</b></label><label class="ap-ck" data-hr>Enviar às <input type="time" class="ta" style="width:auto;padding:6px 10px" data-hora value="${g.k === "vespera" ? HORA_VESPERA : g.k === "manha" ? HORA_MANHA : g.k === "quarta" && ehQuarta() && Date.now() < hojeAs(HORA_QUARTA) ? HORA_QUARTA : ""}"></label></div>
+      ${itens.map((it, k) => it.g !== g ? "" : `<div class="ag-it ${it.x && !it.p.quarta && !noApp(it.p) ? "off" : ""}" data-k="${k}"><label class="who" style="cursor:pointer"><input type="checkbox" ${it.x && !it.p.quarta && !noApp(it.p) ? "" : "checked"}><div style="flex:1;min-width:0"><b>${esc(it.p.nome)}</b><small>${it.info}</small></div><span class="chip ${it.chip[1]}">${it.chip[0]}</span></label>${it.tipo === "resp" ? "" : '<textarea class="ta" rows="3" data-t="1"></textarea>'}${it.x && it.x.grupo !== "voltar" && pendente(it.x) && (it.p.acomp.seg || 0) + 1 < MAX_SEG ? '<small class="muted">Se não respondeu à última:</small><textarea class="ta" rows="2" data-t="2"></textarea>' : ""}</div>`).join("")}`).join("")}</div>
     <p class="muted" style="font-size:13px"><span data-hr>Horário vazio ou que já passou vai junto com o próximo horário da lista. </span>${parados.length ? ` ${parados.map(x => esc(primeiroNome(x.p.nome))).join(", ")}: ${MAX_SEG} mensagens seguidas sem resposta, melhor você falar pessoalmente.` : ""}</p>
     <label class="ap-ck" style="align-items:flex-start"><input type="checkbox" id="agC"><span>Sei que o WhatsApp não permite automação em conta comum e pode bloquear meu número, e que o agente vai ver as conversas que aparecerem na tela.</span></label>
     <div class="actions" style="margin-top:16px;flex-wrap:wrap"><button class="btn ghost" id="agM">Cancelar</button><button class="btn accent" id="agOk" disabled></button></div>`, (m, fechar) => {
@@ -2912,13 +2915,13 @@ function mensagensHoje() {
     for (const c of p.consultas || []) {
       const d = diffDays(H, c.data);
       if (d === 0 && !passou(c) && faltaConf({ ...c, p }) && !confEnviada({ ...c, p })) out.push({ tipo: "manha", p, c, chave: "manha:" + c.id, quando: c.data + c.hora });
-      if (!temApp(p) && c.status === "confirmada" && d === (cfg.lembreteDias ?? 1) && !ja(p, "lembrete:" + c.id)) out.push({ tipo: "lembrete", p, c, chave: "lembrete:" + c.id, quando: c.data + c.hora });
+      if (!noApp(p) && c.status === "confirmada" && d === (cfg.lembreteDias ?? 1) && !ja(p, "lembrete:" + c.id)) out.push({ tipo: "lembrete", p, c, chave: "lembrete:" + c.id, quando: c.data + c.hora });
       if (atendida(c) && c.pagamento !== "pago" && valorDe(c, p) > 0 && diffDays(c.data, H) >= 3 && !ja(p, "cobranca:" + c.id)) out.push({ tipo: "cobranca", p, c, chave: "cobranca:" + c.id, quando: c.data });
     }
     const u = ultima(p), ac = cfg.acompDias ?? 7;
-    if (u) { const d = diffDays(u.data, H), prox = proxima(p); if (d >= ac && d <= ac + 3 && !(prox && diffDays(H, prox.data) <= 2) && !ja(p, "acomp:" + u.id)) out.push({ tipo: "acompanhamento", p, c: u, chave: "acomp:" + u.id, quando: u.data }); }
+    if (u && !noApp(p)) { const d = diffDays(u.data, H), prox = proxima(p); if (d >= ac && d <= ac + 3 && !(prox && diffDays(H, prox.data) <= 2) && !ja(p, "acomp:" + u.id)) out.push({ tipo: "acompanhamento", p, c: u, chave: "acomp:" + u.id, quando: u.data }); }
     const i = planoInfo(p);
-    if (i?.alerta && !(i.alerta === "vencendo" && temApp(p)) && !ja(p, "plano:" + i.vence)) out.push({ tipo: "plano", p, chave: "plano:" + i.vence, quando: i.vence });
+    if (i?.alerta && (!noApp(p) || i.dias <= 3) && !ja(p, "plano:" + i.vence)) out.push({ tipo: "plano", p, chave: "plano:" + i.vence, quando: i.vence });
     if (p.nascimento && p.nascimento.slice(5) === H.slice(5) && !ja(p, "aniver:" + H.slice(0, 4))) out.push({ tipo: "aniversario", p, chave: "aniver:" + H.slice(0, 4), quando: H });
   }
   return out;
@@ -3899,6 +3902,7 @@ const CONF = {
   },
 };
 /* recebe avisos pelo app: tem as notificações ligadas. Fica gravado para valer também sem internet */
+const noApp = p => !!p.app?.pid && appAtivo(p); // tem o app, com ou sem notificação
 const temApp = p => !!p.app?.notif && appAtivo(p);
 function appDados(p) {
   const G = guiaDe(p), a = p.app || {};
