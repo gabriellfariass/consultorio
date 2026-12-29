@@ -103,7 +103,7 @@ button{cursor:pointer}
 .dia.toca{transition:none}
 .dia:after{content:"";position:absolute;inset:0;background:radial-gradient(180px circle at var(--mx,50%) var(--my,50%),#ffffff40,transparent);opacity:0;transition:opacity .3s;pointer-events:none}.dia.toca:after{opacity:1}
 /* água (opcional) */
-#agua{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px}#agua[hidden]{display:none}
+#agua{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px}#agua[hidden],#cAviso[hidden]{display:none}#cAviso{gap:8px}
 #agua .bar{margin:6px 0 2px}#agua .bar i{background:var(--lima);transition:width .35s cubic-bezier(.3,.8,.3,1)}
 #agua button{width:44px;height:44px;flex:none;border:0;border-radius:50%;background:var(--card2);font:700 21px/1 Inter,sans-serif}#agua button:disabled{opacity:.35}
 /* trocas do dia */
@@ -261,6 +261,7 @@ nav button.on svg{stroke:var(--ac)}
 .passo{display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-top:1px solid var(--ln)}
 .passo .nn{width:36px;height:36px;border-radius:12px;background:var(--ac);color:var(--acTx);display:grid;place-items:center;font:800 17px Archivo;flex:none}
 .passo b{display:block;font-size:16px;margin-bottom:2px}
+.passo b.i{display:inline;font-size:inherit;margin:0}
 .passo span{color:var(--tx2);font-size:15px}
 .kbd{display:inline-flex;align-items:center;gap:4px;background:var(--card2);border-radius:8px;padding:1px 8px;font-weight:700;color:var(--tx)}
 .dots{display:flex;gap:6px;justify-content:center;margin:18px 0}
@@ -306,6 +307,7 @@ nav button.on svg{stroke:var(--ac)}
   <div class="dia" id="progresso"></div>
   <div class="tl" id="tl"></div>
   <div class="card" id="agua" hidden><div class="sp"><div class="row"><b class="sp">Água</b><span class="small" id="aQ" role="status"></span></div><div class="bar"><i></i></div></div><button id="aMenos" aria-label="Tirar 250 ml" onclick="beber(-.5)">−</button><button aria-label="Somar 250 ml" onclick="beber(.5)">+</button></div>
+  <div class="card row" id="cAviso" hidden><div class="sp"><b>Lembretes no celular</b><div class="muted">Água e retorno da consulta</div></div><button class="chip on" onclick="ativarAvisos()">Ativar</button><button class="chip" aria-label="Agora não" onclick="localStorage.setItem('gfp-avdepois','1');statusNotif()">✕</button></div>
   <div id="cRetorno"></div>
   <div class="card" id="cRecado" style="display:none"></div>
 </section>
@@ -455,8 +457,8 @@ $('#fEntrar').addEventListener('submit',async ev=>{ev.preventDefault();const er=
     freio.ok();S=c;await aplicarNo(r.no);await sSet('pid',c.pid);await sSet('key',c.key);entrou(true)}
   catch(e){er.textContent='Sem conexão com a internet. Tente de novo.';er.classList.add('on')}
   finally{b.disabled=false;b.textContent='Entrar'}});
-function entrou(primeira){$('#nav').classList.add('on');ir('inicio');ouvir();
-  if(primeira&&!localStorage.getItem('gfp-guia'))abrirGuia(0)}
+function entrou(primeira){$('#nav').classList.add('on');ir('inicio');ouvir();concluiAvisos();
+  if(primeira&&!localStorage.getItem('gfp-guia'))abrirGuia(INSTALADO()?1:0)}
 
 /* ---------- navegação ---------- */
 function telas(id){$$('.tela,#entrada').forEach(e=>e.classList.toggle('on',e.id===id));scrollTo(0,0)}
@@ -691,27 +693,41 @@ function abrirGuia(p){const g=$('#guia');g.classList.add('on');const IOS=GIOS;
     ${PROMPT&&!IOS?'<button class="btn" onclick="instalar()" style="margin-bottom:10px">Instalar agora</button>':''}
     ${INSTALADO()?'<div class="nota" style="margin-bottom:10px">✓ O app já está instalado neste celular.</div>':''}`,
    `<div class="gf" style="font-size:48px">gf<b>.</b></div><h1 class="h" style="font-size:28px;margin:22px 0 10px">lembretes<br>no celular</h1><p class="small" style="font-size:16px">Eu te aviso para beber água no intervalo que você escolher em Ajustes, das 8h às 20h, e quando faltar 7 e 2 dias para o seu retorno.</p>
-    ${IOS&&!INSTALADO()?'<div class="nota">No iPhone, os lembretes só funcionam depois de instalar o app na tela inicial (passo anterior). Depois, abra pelo ícone e ative aqui em Ajustes › Notificações.</div>':''}
-    <div style="display:grid;gap:10px;margin-top:18px"><button class="btn" onclick="ativarAvisos()">Ativar lembretes</button></div>`];
-  g.innerHTML=telasG[p]+`<div class="dots">${telasG.map((_,i)=>`<i class="${i===p?'on':''}"></i>`).join('')}</div><div style="display:grid;gap:10px">${p<telasG.length-1?`<button class="btn sec" onclick="abrirGuia(${p+1})">Próximo</button>`:''}<button class="btn sec" onclick="fechaGuia()">${p<telasG.length-1?'Pular':'Começar'}</button></div>`;g.scrollTop=0}
+    ${GIOS&&!INSTALADO()?'<div class="nota" style="margin-top:18px">Abra o app pelo ícone gf. da tela inicial. No primeiro acesso ele já oferece os lembretes, é só um toque.</div>':`<div class="nota" style="margin-top:18px">O celular vai perguntar se pode enviar notificações. Toque em <b>Permitir</b>.</div>
+    <div style="display:grid;gap:10px;margin-top:18px"><button class="btn" onclick="ativarAvisos()">Ativar lembretes</button></div>`}`];
+  const so=p===1&&INSTALADO(),fim=p===telasG.length-1;
+  g.innerHTML=telasG[p]+(so?'<div style="height:10px"></div>':`<div class="dots">${telasG.map((_,i)=>`<i class="${i===p?'on':''}"></i>`).join('')}</div>`)+`<div style="display:grid;gap:10px">${fim?'':`<button class="btn sec" onclick="abrirGuia(${p+1})">Próximo</button>`}<button class="btn sec" onclick="fechaGuia()">${so?'Agora não':fim?'Começar':'Pular'}</button></div>`;g.scrollTop=0}
 function IOSG(v){GIOS=v;abrirGuia(0)}
 function fechaGuia(){$('#guia').classList.remove('on');localStorage.setItem('gfp-guia','1')}
 async function instalar(){if(!PROMPT)return;PROMPT.prompt();await PROMPT.userChoice;PROMPT=null;abrirGuia(1)}
 
 /* ---------- notificações ---------- */
-function statusNotif(){const e=$('#stNotif');if(!e)return;if(!('Notification' in window)||!('serviceWorker' in navigator)){e.textContent=IOS?'Instale o app na tela inicial para ativar':'Este navegador não suporta';return}
-  e.textContent=Notification.permission==='granted'?(localStorage.getItem('gfp-push')?'Ativadas ✓':'Permitidas · toque para concluir'):Notification.permission==='denied'?'Bloqueadas nas configurações do celular':'Toque para ativar'}
+const PODE=()=>'Notification' in window&&'serviceWorker' in navigator&&'PushManager' in window;
+const LIGADO=()=>Notification.permission==='granted'&&!!localStorage.getItem('gfp-push');
+function statusNotif(){const e=$('#stNotif'),ok=PODE();$('#cAviso').hidden=!ok||LIGADO()||!!localStorage.getItem('gfp-avdepois');
+  e.textContent=!ok?(IOS?'Instale o app na tela inicial para ativar':'Este navegador não suporta'):LIGADO()?'Ativadas ✓':Notification.permission==='denied'?'Bloqueadas · toque para ver como liberar':'Toque para ativar'}
+/* depois de um "Não Permitir" o iPhone responde "negado" sem perguntar de novo, e às vezes ainda informa "default": por isso a ajuda abre pela resposta, não pelo estado */
+function ajudaAvisos(){const l=IOS?['Abra os <b class="i">Ajustes</b> do iPhone e toque em <b class="i">Notificações</b>.','Na lista, toque em <b class="i">gf. nutri</b>.','Ligue <b class="i">Permitir Notificações</b> e volte para cá.']:INSTALADO()?['Segure o ícone do app e toque em <b class="i">Informações do app</b> (ⓘ).','Toque em <b class="i">Notificações</b>.','Ligue as notificações e volte para cá.']:['Toque no ícone ao lado do endereço do site.','Abra <b class="i">Permissões</b> e toque em <b class="i">Notificações</b>.','Escolha <b class="i">Permitir</b> e volte para cá.'];
+  abre(`<h2 class="h" style="font-size:21px;margin:5px 0 3px">libere os lembretes</h2><div class="small" style="margin-bottom:8px">As notificações deste app estão bloqueadas no celular.</div>${l.map((x,i)=>`<div class="passo"${i?'':' style="border-top:0"'}><span class="nn">${i+1}</span><div>${x}</div></div>`).join('')}${IOS?'<div class="nota" style="margin-top:10px"><b>Não achou o gf. nutri na lista?</b> Segure o ícone na tela inicial, remova o app e adicione de novo pelo Safari. Ao entrar, toque em Ativar lembretes e em Permitir.</div>':''}<button class="btn" style="margin-top:14px" onclick="fecha();ativarAvisos()">Já liberei</button><button class="btn sec" style="margin-top:10px" onclick="fecha()">Fechar</button>`)}
 async function ativarAvisos(){if(!S)return;
-  if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window)){toast(IOS?'No iPhone, instale o app na tela inicial primeiro':'Seu navegador não suporta lembretes');return}
-  try{const p=await Notification.requestPermission();if(p!=='granted'){statusNotif();return toast('Lembretes não foram permitidos')}
-    let vapid=CFG.vapid;if(!vapid){try{vapid=await (await fetch(url('config/vapid'))).json()}catch(e){}}
-    if(!vapid){statusNotif();return toast('Lembretes chegam em breve. Tente de novo amanhã.')}
+  if(!PODE())return toast(IOS?'No iPhone, instale o app na tela inicial primeiro':'Seu navegador não suporta lembretes');
+  let p='denied';try{p=await Notification.requestPermission()}catch(e){}
+  if(p!=='granted'){statusNotif();if($('#guia').classList.contains('on'))fechaGuia();return p==='denied'?ajudaAvisos():undefined}
+  const er=await inscreve();toast(er||'Lembretes ativados ✓');if(!er&&$('#guia').classList.contains('on'))fechaGuia()}
+/* devolve o texto do erro, ou nada se deu certo */
+let INSC=null;const inscreve=()=>INSC||(INSC=inscreve1().finally(()=>{INSC=null;statusNotif()}));
+async function inscreve1(){const s=S;
+  try{let vapid=CFG.vapid;if(!vapid){try{vapid=await (await fetch(url('config/vapid'))).json()}catch(e){}}
+    if(!vapid)return 'Lembretes chegam em breve. Tente de novo amanhã.';
     const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
     if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:unb64(vapid.replace(/-/g,'+').replace(/_/g,'/')+'=='.slice(0,(4-vapid.length%4)%4))});
-    const j=sub.toJSON(),k=(await hex(j.endpoint)).slice(0,24);
-    const r=await fetch(url('pac/'+S.pid+'/push/'+k),{method:'PUT',body:JSON.stringify({endpoint:j.endpoint,keys:j.keys,em:{'.sv':'timestamp'}})});
-    if(r.ok){localStorage.setItem('gfp-push',k);toast('Lembretes ativados ✓');if($('#guia').classList.contains('on'))fechaGuia()}else toast('Não deu para ativar agora')}
-  catch(e){toast('Não deu para ativar agora')}statusNotif()}
+    const j=sub.toJSON(),k=(await hex(j.endpoint)).slice(0,24);if(S!==s)return 'Não deu para ativar agora';
+    const r=await fetch(url('pac/'+s.pid+'/push/'+k),{method:'PUT',body:JSON.stringify({endpoint:j.endpoint,keys:j.keys,em:{'.sv':'timestamp'}})});
+    if(!r.ok)return 'Não deu para ativar agora';localStorage.setItem('gfp-push',k)}
+  catch(e){return 'Não deu para ativar agora'}}
+/* já permitido (voltou dos ajustes, entrou de novo): conclui sozinho, sem toque */
+function concluiAvisos(){if(S&&PODE()&&Notification.permission==='granted'&&!localStorage.getItem('gfp-push'))inscreve().then(er=>{if(!er){if($('#guia').classList.contains('on'))fechaGuia();fecha();toast('Lembretes ativados ✓')}})}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(DADOS)statusNotif();concluiAvisos()}});
 /* pac/<pid>/agua: false = sem aviso; true ou vazio = 2 em 2 h (como sempre foi); 3 ou 4 = horas */
 const cadaAgua=()=>NO?.agua===false?0:+NO?.agua>1?+NO.agua:2;
 function avisosAgua(){abre(`<h2 class="h" style="font-size:21px;margin:5px 0 3px">lembrete de água</h2><div class="small" style="margin-bottom:8px">Das 8h às 20h. Alguns avisos podem atrasar.</div><div role="radiogroup" aria-label="Intervalo do lembrete">${[2,3,4,0].map(v=>`<button class="sub" role="radio" aria-checked="${v===cadaAgua()}" onclick="mudaAviso(${v})"><span class="bx"></span><span>${v?`De ${v} em ${v} horas`:'Não quero receber'}</span></button>`).join('')}</div><button class="btn sec" style="margin-top:14px" onclick="fecha()">Fechar</button>`)}
