@@ -2215,7 +2215,6 @@ function comparaPdf(A, B) {
    avaliações e consultas de datas novas, plano se ainda não tiver, e telefone/nascimento/sexo se estiverem vazios.
    ============================================================ */
 const normNome = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase().replace(/\s+/g, " ");
-const novoId = pre => pre + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 
 /* ============================================================
@@ -3096,13 +3095,14 @@ function miniMes(ref) {
 
 /* ---------- marcar / editar consulta ---------- */
 /* v17: terças e quintas = dias sem atendimento (só muda a cor) */
-/* horários de atendimento: config.atende = { 0: null, 1: ["08:00", "20:00"], ... } (0 = domingo; null = não atende). Sem configurar: sem terça, quinta e domingo, sábado das 14h às 17h */
-const atendeDia = d => { const a = State.config?.atende; return a ? a[d] || null : [0, 2, 4].includes(d) ? null : d === 6 ? ["14:00", "17:00"] : [State.config?.horaIni ?? 7, State.config?.horaFim ?? 22].map(n => String(n).padStart(2, "0") + ":00"); };
+/* horários de atendimento: config.atende = { 0: null, 1: ["08:00", "20:00"], ... } (0 = domingo; null = não atende). Sem configurar: os horários que ele passou em 29/12/2026. config.atendeAte = último dia em que valem; depois dele o app não oferece horário */
+const ATENDE = { 0: null, 1: ["10:00", "20:00"], 2: null, 3: ["10:00", "20:00"], 4: null, 5: ["10:00", "15:00"], 6: ["14:00", "16:00"] };
+const atendeDia = d => (State.config?.atende || ATENDE)[d] || null, atendeAte = () => State.config?.atendeAte ?? "2027-02-28";
 const folga = iso => !atendeDia(dt(iso).getDay());
 const _min = x => +x.slice(0, 2) * 60 + +x.slice(3, 5), pedidoDe = c => c.pedido && respWpp(c) === "duvida" ? c.pedido : "";
 /* cabe uma consulta de 1 hora? "menos" = a consulta que vai mudar de lugar (não conta como ocupada). O pedido de outro paciente segura o horário até ele responder */
 function horarioLivre(data, hora, menos, cs = todasConsultas()) {
-  const a = atendeDia(dt(data).getDay()), m = _min(hora); if (!a || m < _min(a[0]) || m + 60 > _min(a[1])) return false;
+  const a = atendeDia(dt(data).getDay()), m = _min(hora); if (!a || (atendeAte() && data > atendeAte()) || m < _min(a[0]) || m + 60 > _min(a[1])) return false;
   const bate = (h, dur) => m < _min(h) + dur && _min(h) < m + 60;
   return !cs.some(c => c.id !== menos && ((c.data === data && c.hora && !["cancelada", "faltou"].includes(c.status) && bate(c.hora, c.duracao || TIPOS[c.tipo]?.[1] || 60)) || (c.data >= hoje() && pedidoDe(c).slice(0, 10) === data && bate(c.pedido.slice(11), 60))));
 }
@@ -3327,6 +3327,7 @@ function precisa() {
     const y = manda(m, { cobranca: "Cobrar", lembrete: "Lembrar", acompanhamento: "Perguntar", aniversario: "Parabéns" }[m.tipo]); Object.assign(L[y.i], { t: fr, b: y.b, ir: `p|${m.p.id}|${m.tipo === "cobranca" ? "financeiro" : "geral"}` });
   }
   for (const c of inadimplentes().filter(c => !msgs.some(m => m.tipo === "cobranca" && m.c.id === c.id))) add(c.p, `${N(c.p)} ainda não pagou a consulta de ${dm(c.data)}, de ${brl(valorDe(c, c.p))}.${c.p.msgs?.["cobranca:" + c.id] ? " Já mandei a cobrança no WhatsApp." : ""}`, B(`data-go="${c.p.id}|financeiro"`, "Ver"), `p|${c.p.id}|financeiro`);
+  const ate = atendeAte(); if (ate && diffDays(H, ate) <= 14) add(null, `Seus horários de atendimento ${ate < H ? "valeram" : "valem"} até ${dm(ate)}. Cadastre os próximos para os pacientes poderem pedir para remarcar.`, B('data-hor="1"', "Atualizar", "accent"));
   const fila = filaQuarta(H); if (fila.aberta && fila.falta.length) add(null, `${fila.falta.length === 1 ? "Falta enviar 1 mensagem" : `Faltam enviar ${fila.falta.length} mensagens`} de quarta no WhatsApp.`, B('data-fq="1"', "Abrir"));
   for (const x of State.patients.map(p => ({ p, s: semMarcar(p) })).filter(x => x.s).sort((a, b) => b.s.n - a.s.n)) add(x.p, `${N(x.p)} ${/^há/.test(x.s.t) ? "está " : ""}${x.s.t} no app.`, B(`data-go="${x.p.id}|app"`, "Ver"), `p|${x.p.id}|app`);
   return L.filter(l => l.t || l.m).map((l, i) => ({ ...l, i }));
@@ -3347,6 +3348,7 @@ function pintaPrecisa() {
   q("[data-ler]", b => Avisos.ir("r:" + b.dataset.ler));
   q("[data-tkok]", async b => { const t = State.tarefas.find(x => x.id === b.dataset.tkok); t.feita = true; t.feitaEm = new Date().toISOString(); await salvarTarefas(); toast("Tarefa feita ✓"); renderShell(); });
   q("[data-go]", b => { const [id, tab] = b.dataset.go.split("|"); go("paciente", { id, tab }); });
+  q("[data-hor]", () => { go("config"); setTimeout(() => { const d = $("#cfH")?.closest("details"); if (d) { d.open = true; d.scrollIntoView(); } }, 60); });
   q("[data-fq]", () => go("mensagens", { tab: "semanal" }));
   box.querySelectorAll("[data-ir]").forEach(r => (r.onclick = e => { if (e.target.closest("button")) return; const [k, id, tab] = r.dataset.ir.split("|"); if (k === "t") tarefaForm(State.tarefas.find(x => x.id === id)); else go("paciente", { id, tab }); }));
   if ($("#preM", box)) $("#preM", box).onclick = () => { State.preAberto = !State.preAberto; pintaPrecisa(); };
@@ -3390,10 +3392,11 @@ VIEWS.home = el => {
 /* Configurações: dias e horários em que ele atende. Salva na hora */
 function pintaAtende(el) {
   const D = [[1, "Segunda"], [2, "Terça"], [3, "Quarta"], [4, "Quinta"], [5, "Sexta"], [6, "Sábado"], [0, "Domingo"]];
-  el.innerHTML = `<h4 class="cf-t">Dias e horários em que você atende</h4><p class="muted" style="margin:0 0 8px">O paciente só consegue pedir para remarcar dentro destes horários, e só nos que estiverem livres.</p>
-    ${D.map(([d, l]) => { const a = atendeDia(d); return `<div class="at-l" data-at="${d}"><label class="ap-ck"><input type="checkbox" ${a ? "checked" : ""}> ${l}</label>${a ? `<input type="time" step="1800" value="${a[0]}" aria-label="${l}, começa às"><span class="muted">até</span><input type="time" step="1800" value="${a[1]}" aria-label="${l}, termina às">` : '<span class="muted">não atende</span>'}</div>`; }).join("")}<div class="err" id="atE"></div>`;
+  el.innerHTML = `<h4 class="cf-t">Dias e horários em que você atende</h4><p class="muted" style="margin:0 0 8px">O paciente só consegue pedir para remarcar dentro destes horários, e só nos que estiverem livres. O que você mudar aqui já vale na hora.</p>
+    ${D.map(([d, l]) => { const a = atendeDia(d); return `<div class="at-l" data-at="${d}"><label class="ap-ck"><input type="checkbox" ${a ? "checked" : ""}> ${l}</label>${a ? `<input type="time" step="1800" value="${a[0]}" aria-label="${l}, começa às"><span class="muted">até</span><input type="time" step="1800" value="${a[1]}" aria-label="${l}, termina às">` : '<span class="muted">não atende</span>'}</div>`; }).join("")}<div class="at-l"><label for="atA">Valem até</label><input type="date" class="mc-date" id="atA" value="${atendeAte()}"><span class="muted">depois desse dia, o app não oferece horário</span></div><div class="err" id="atE"></div>`;
+  $("#atA", el).onchange = async e => { State.config.atendeAte = e.target.value; await Store.saveConfig(State.config); toast("Horários salvos."); };
   el.querySelectorAll("[data-at] input").forEach(i => (i.onchange = async () => {
-    const at = {}; for (const r of el.querySelectorAll("[data-at]")) { const [c, a, b] = r.querySelectorAll("input"), d = +r.dataset.at; at[d] = c.checked ? (a ? [a.value, b.value] : d === 6 ? ["14:00", "17:00"] : ["08:00", "18:00"]) : null; }
+    const at = {}; for (const r of el.querySelectorAll("[data-at]")) { const [c, a, b] = r.querySelectorAll("input"), d = +r.dataset.at; at[d] = c.checked ? (a ? [a.value, b.value] : ATENDE[d] || ["10:00", "20:00"]) : null; }
     if (Object.values(at).some(x => x && (!x[0] || !x[1] || _min(x[1]) - _min(x[0]) < 60))) return ($("#atE", el).textContent = "O fim precisa ser pelo menos 1 hora depois do começo.");
     State.config.atende = at; await Store.saveConfig(State.config); toast("Horários salvos."); pintaAtende(el);
   }));
