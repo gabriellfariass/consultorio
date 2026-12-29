@@ -177,9 +177,13 @@ button{cursor:pointer}
 .refsel{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin:0 -18px 8px;padding-left:18px;padding-right:18px;scrollbar-width:none}
 .refsel::-webkit-scrollbar{display:none}
 .refsel .chip{flex:none}
-.seg{display:flex;background:var(--card2);border-radius:14px;padding:4px;gap:4px}
+.seg{position:relative;display:flex;background:var(--card2);border-radius:14px;padding:4px;gap:4px}
 .seg button{flex:1;min-height:38px;border:0;border-radius:11px;background:transparent;color:var(--tx2);font-weight:700;font-size:15px}
-.seg button.on{background:var(--ac);color:var(--acTx)}
+.seg button{position:relative}.seg button.on{color:var(--acTx)}
+.seg i{position:absolute;left:4px;top:4px;bottom:4px;width:calc((100% - 4px - 4px*var(--n))/var(--n));border-radius:11px;background:var(--ac);transform:translateX(calc(var(--k)*(100% + 4px)))}
+.corpo{position:relative}.corpo .fant{position:absolute;left:0;top:0;width:100%;pointer-events:none}
+.refsel .chip,.tabs .chip{transition:background .35s,color .35s}
+#gCard svg{animation:surge .5s ease}@keyframes surge{from{opacity:0}}
 .item{display:flex;align-items:center;gap:10px;width:100%;padding:10px 2px;border:0;border-top:1px solid var(--ln);background:none;text-align:left;color:var(--tx);min-height:48px}
 .item:first-child{border-top:0}
 .item .n{font-weight:600;font-size:15px}
@@ -516,7 +520,7 @@ function ritmoDia(a,b){const d=diaMenos(a),q=feitas(d).length,w=copos(d);$$('.ma
 {const p=$('#progresso'),solta=()=>{p.classList.remove('toca');p.style.setProperty('--rx','0deg');p.style.setProperty('--ry','0deg')};
 p.addEventListener('pointermove',e=>{const b=p.getBoundingClientRect(),x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;p.classList.add('toca');p.style.setProperty('--mx',x*100+'%');p.style.setProperty('--my',y*100+'%');if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;p.style.setProperty('--ry',(x-.5)*14+'deg');p.style.setProperty('--rx',(.5-y)*12+'deg')});
 ['pointerleave','pointerup','pointercancel'].forEach(t=>p.addEventListener(t,solta))}
-function marcar(i){const f=feitas();const k=f.indexOf(i);k<0?f.push(i):f.splice(k,1);localStorage.setItem('gfp-f-'+hojeISO(),JSON.stringify(f));homeR(k<0?i:-1);if(k<0){const tudo=(DADOS.dieta?.refs||[]).every((_,x)=>f.includes(x));toast(tudo?'Dia completo. Mandou bem!':'Boa! Refeição marcada.');confete(tudo?48:18)}}
+function marcar(i){const f=feitas();const k=f.indexOf(i);k<0?f.push(i):f.splice(k,1);localStorage.setItem('gfp-f-'+hojeISO(),JSON.stringify(f));homeR(k<0?i:-1);if(!matchMedia('(prefers-reduced-motion:reduce)').matches)[...$('#tl').children].forEach(x=>x.animate([{opacity:.2,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:420,easing:'cubic-bezier(.22,.8,.3,1)'}));if(k<0){const tudo=(DADOS.dieta?.refs||[]).every((_,x)=>f.includes(x));toast(tudo?'Dia completo. Mandou bem!':'Boa! Refeição marcada.');confete(tudo?48:18)}}
 function refAtual(){const refs=DADOS.dieta?.refs||[];const m=new Date().getHours()*60+new Date().getMinutes();const f=feitas();
   let i=refs.findIndex((r,ix)=>!f.includes(ix)&&hm(r.hora)+90>=m);return i}
 const falta=h=>{const d=new Date(),x=hm(h)-d.getHours()*60-d.getMinutes();return x>30?'em '+(x>=60?Math.floor(x/60)+'h'+(x%60?String(x%60).padStart(2,'0'):''):x+' min'):'agora'};
@@ -542,14 +546,29 @@ function abrirRef(i){REF=i;ir('dieta');dietaR()}
 function dietaR(){const refs=DADOS.dieta?.refs||[];$('#dAtual').textContent=DADOS.dieta?.atualizada?'atualizada '+dataBR(DADOS.dieta.atualizada).slice(0,5):'';
   if(!refs.length){$('#refbox').innerHTML='<div class="card">Sua dieta ainda não foi publicada.</div>';$('#refsel').innerHTML='';return}
   if(REF>=refs.length)REF=0;
-  $('#refsel').innerHTML=refs.map((r,i)=>`<button class="chip ${i===REF?'on':''}" role="tab" aria-selected="${i===REF}" onclick="REF=${i};dietaR()">${esc(r.hora)} · ${esc(r.nome)}</button>`).join('');
+  const sl=$('#refsel'),ch=refs.map((r,i)=>`<button class="chip" role="tab" onclick="REF=${i};dietaR()">${esc(r.hora)} · ${esc(r.nome)}</button>`).join('');
+  if(sl._h!==ch||!sl.firstChild){sl.innerHTML=ch;sl._h=ch}
+  [...sl.children].forEach((b,i)=>{b.classList.toggle('on',i===REF);b.setAttribute('aria-selected',i===REF)});
   const r=refs[REF],oi=Math.min(OPS[REF]||0,r.ops.length-1),o=r.ops[oi];
+  const era=DVIS,velho=$('#refbox .corpo'),alt=velho?.offsetHeight;DVIS=[REF,oi];
   $('#refbox').innerHTML=`<div class="card"><div class="row" style="margin-bottom:8px"><div class="sp"><div class="m">${esc(r.hora)}</div><h2 class="h" style="font-size:24px;margin-top:3px">${esc(r.nome)}</h2></div></div>
-   ${r.ops.length>1?`<div class="seg" style="margin:8px 0 6px">${r.ops.map((_,k)=>`<button class="${k===oi?'on':''}" onclick="OPS[${REF}]=${k};dietaR()">Opção ${k+1}</button>`).join('')}</div>`:''}
-   ${o.itens.map((it,ii)=>{const t=trocado(REF,oi,ii);return `<button class="item" onclick="trocas(${REF},${oi},${ii})"><div class="sp"><div class="n">${esc(t||it.n)}</div><div class="q">${t?'no lugar de '+esc(it.n):esc(it.q)}</div></div>${t?'<span class="tr ok">trocado hoje</span>':it.s&&it.s.length?`<span class="tr">${it.s.length} ${it.s.length>1?'trocas':'troca'}</span>`:''}</button>`}).join('')}
-   ${(o.notas||[]).map(n=>`<div class="nota"><b>${esc(n.t.charAt(0).toUpperCase()+n.t.slice(1))}:</b> ${esc(n.x)}</div>`).join('')}</div>
+   ${r.ops.length>1?`<div class="seg" style="margin:8px 0 6px;--n:${r.ops.length};--k:${oi}"><i></i>${r.ops.map((_,k)=>`<button class="${k===oi?'on':''}" onclick="OPS[${REF}]=${k};dietaR()">Opção ${k+1}</button>`).join('')}</div>`:''}
+   <div class="corpo">${o.itens.map((it,ii)=>{const t=trocado(REF,oi,ii);return `<button class="item" onclick="trocas(${REF},${oi},${ii})"><div class="sp"><div class="n">${esc(t||it.n)}</div><div class="q">${t?'no lugar de '+esc(it.n):esc(it.q)}</div></div>${t?'<span class="tr ok">trocado hoje</span>':it.s&&it.s.length?`<span class="tr">${it.s.length} ${it.s.length>1?'trocas':'troca'}</span>`:''}</button>`}).join('')}
+   ${(o.notas||[]).map(n=>`<div class="nota"><b>${esc(n.t.charAt(0).toUpperCase()+n.t.slice(1))}:</b> ${esc(n.x)}</div>`).join('')}</div></div>
    <button class="btn l" onclick="marcar(${REF});ir('inicio')">${feitas().includes(REF)?'Desmarcar refeição':'Marcar como feita'}</button>`;
-  const el=$('#refsel .chip.on');if(el)el.scrollIntoView({inline:'center',block:'nearest'})}
+  const el=$('#refsel .chip.on'),a=el.getBoundingClientRect(),b=sl.getBoundingClientRect(),mexe=era&&alt&&(era[0]!==REF||era[1]!==oi)&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
+  sl.scrollTo({left:sl.scrollLeft+a.left-b.left-(b.width-a.width)/2,behavior:mexe?'smooth':'auto'});
+  if(mexe)desliza(era,velho,alt)}
+/* troca suave de refeição/opção: o antigo some, o novo desliza e a altura acompanha */
+let DVIS=null;
+function desliza(era,velho,alt){const c=$('#refbox .corpo'),outra=era[0]!==REF,d=(outra?REF>era[0]:DVIS[1]>era[1])?1:-1,E='cubic-bezier(.22,.8,.3,1)',novos=[...c.children],nova=c.offsetHeight;
+  velho.querySelectorAll('.fant').forEach(x=>x.remove());velho.className='fant';velho.inert=true;velho.setAttribute('aria-hidden','true');c.append(velho);c.style.overflow='hidden';
+  velho.animate([{opacity:1,transform:'none'},{opacity:0,transform:`translateX(${-16*d}px)`}],{duration:140,easing:"ease-out",fill:"forwards"});
+  novos.forEach(x=>x.animate([{opacity:0,transform:`translateX(${22*d}px)`},{opacity:1,transform:'none'}],{duration:400,delay:100,easing:E,fill:'backwards'}));
+  c.animate([{height:alt+'px'},{height:nova+'px'}],{duration:460,easing:E}).onfinish=()=>{velho.remove();c.style.overflow=''};
+  if(outra)$('#refbox .row').animate([{opacity:0,transform:`translateX(${22*d}px)`},{opacity:1,transform:'none'}],{duration:380,easing:E});
+  else{const g=$('#refbox .seg'),on=g.querySelector('.on'),off=g.querySelector('button:not(.on)');g.querySelector('i').animate([{transform:`translateX(calc(${era[1]}*(100% + 4px)))`},{transform:`translateX(calc(${DVIS[1]}*(100% + 4px)))`}],{duration:380,easing:E});
+    on.animate([{color:getComputedStyle(off).color},{color:getComputedStyle(on).color}],{duration:300})}}
 function trocas(ri,oi,ii){const r=DADOS.dieta.refs[ri],it=r.ops[oi].itens[ii];
   abre(`<span class="m">${esc(r.nome)} · pode trocar</span><h2 class="h" style="font-size:24px;margin:6px 0 4px">${esc(it.n)}</h2><div class="small" style="margin-bottom:12px">${esc(it.q)}</div>`+
   (it.s&&it.s.length?`<span class="m">toque para trocar só hoje</span><div role="radiogroup">`+[it.n+' (original)',...it.s].map((s,k)=>`<button class="sub" role="radio" aria-checked="${k?trocado(ri,oi,ii)===s:!trocado(ri,oi,ii)}" onclick="trocar(${ri},${oi},${ii},${k-1})"><span class="bx"></span><span>${esc(s)}</span></button>`).join('')+'</div>':`<div class="nota">Este alimento não tem trocas. Se precisar, fale com o Gabriel.</div>`)+`<button class="btn sec" style="margin-top:16px" onclick="fecha()">Fechar</button>`)}
@@ -558,7 +577,7 @@ const MED=[['peso','Peso','kg',-1],['gord','% Gordura','%',-1],['magra','Massa m
 function evolR(){const E=DADOS.evol;if(!E||!E.datas||!E.datas.length){$('#evolBox').innerHTML='<div class="card">Sua primeira avaliação ainda não foi publicada.</div>';$('#eQtd').textContent='';return}
   $('#eQtd').textContent=E.datas.length+(E.datas.length>1?' avaliações':' avaliação');
   const med=MED.filter(m=>E[m[0]]&&E[m[0]].some(v=>v!=null));if(GI>=med.length)GI=0;
-  $('#evolBox').innerHTML=`<div class="tabs">${med.map((m,i)=>`<button class="chip ${i===GI?'on':''}" onclick="GI=${i};evolR();grafico()">${m[1]}</button>`).join('')}</div><div class="card" id="gCard"></div>
+  $('#evolBox').innerHTML=`<div class="tabs">${med.map((m,i)=>`<button class="chip ${i===GI?'on':''}" onclick="GI=${i};$$('.tabs .chip').forEach((b,j)=>b.classList.toggle('on',j===GI));grafico()">${m[1]}</button>`).join('')}</div><div class="card" id="gCard"></div>
    ${E.datas.length>1?`<div class="card"><span class="m">primeira x última</span><table style="margin-top:6px"><tr><th></th><th>${E.datas[0].slice(0,5)}</th><th>${E.datas.at(-1).slice(0,5)}</th><th>dif.</th></tr>${med.map(([k,n,u])=>{const a=E[k][0],b=E[k].at(-1);if(a==null||b==null)return '';const df=b-a;return `<tr><td>${n}</td><td>${br(a)}</td><td>${br(b)}</td><td style="color:var(--ac);font-weight:700">${df>0?'+':df<0?'−':''}${br(Math.abs(df))}</td></tr>`}).join('')}</table></div>`:''}`;
   $('#evolBox')._med=med;grafico()}
 function grafico(){const E=DADOS?.evol,c=$('#gCard'),med=$('#evolBox')._med;if(!E||!c||!med)return;const[k,nome,u]=med[GI];
