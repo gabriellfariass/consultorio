@@ -303,7 +303,7 @@ nav button.on svg{stroke:var(--ac)}
 
 <!-- GABRIEL -->
 <section id="gabriel" class="tela">
-  <div class="top"><h1 class="h" style="font-size:24px">gabriel</h1></div>
+  <div class="top"><h1 class="h" style="font-size:24px">consultas</h1></div>
   <div id="gCons"></div>
   <div class="card" id="gRec" hidden></div>
   <div class="card" style="padding-block:4px">
@@ -363,7 +363,7 @@ nav button.on svg{stroke:var(--ac)}
   <button data-t="inicio" class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Início</span></button>
   <button data-t="dieta"><svg viewBox="0 0 24 24"><path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-2 0-3 3-3 7h3v11"/></svg><span>Dieta</span></button>
   <button data-t="evol"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg><span>Evolução</span></button>
-  <button data-t="gabriel"><svg viewBox="0 0 24 24"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.3A8.5 8.5 0 1 1 21 12z"/></svg><span>Gabriel</span><i id="pt" hidden></i></button>
+  <button data-t="gabriel"><svg viewBox="0 0 24 24"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.3A8.5 8.5 0 1 1 21 12z"/></svg><span>Consultas</span><i id="pt" hidden></i></button>
 </nav>
 </div>
 
@@ -486,7 +486,7 @@ function avisar(){setTimeout(()=>{if(!S||!DADOS||document.querySelector('#guia.o
 function planoApp(){const[v,n]=(NO?.vence||'').split(';');if(!v)return null;const d=Math.round((new Date(v+'T12:00')-new Date(hojeISO()+'T12:00'))/864e5);return d>=0&&d<=+n?{d,k:v+(d?'':' hoje')}:null}
 /* pergunta de quarta: das 18h de quarta até sexta, uma resposta por semana. "Não recebe mensagens" na Central também tira a pergunta */
 function quartaApp(){const n=new Date(),a=(n.getDay()+4)%7;if(a>2||(!a&&n.getHours()<18)||DADOS.quieto||!DADOS.dieta)return '';const q=hojeISO(diaMenos(a));return NO?.semana?.q===q||localStorage.getItem('gfp-a-semana')===q?'':q}
-/* pela aba Gabriel responde em qualquer dia; vale para a quarta mais recente */
+/* pela aba Consultas responde em qualquer dia; vale para a quarta mais recente */
 const qSem=()=>quartaApp()||hojeISO(diaMenos((new Date().getDay()+4)%7)),
   semanaH=()=>`<p class="small">A sua resposta ajuda o Gabriel a deixar o plano mais agradável e acessível para você.${semConsulta()?' Aproveite para marcar a próxima consulta.':''}</p>`,
   semanaB=()=>bt('Está tudo certo',"semana('ok')",'l')+bt('Falar com o Gabriel',"semana('zap')"),
@@ -611,19 +611,19 @@ function homeR(novo=-1){const nome=(DADOS.nome||'').split(' ')[0],hr=new Date().
   $('#tl').innerHTML=refs.map((r,i)=>{const fe=f.includes(i);return `<button class="tlr ${fe?'feita':i===ag?'agora':''}" onclick="${fe||DIA?`marcar(${i},DIA)`:`abrirRef(${i})`}" aria-label="${esc(r.hora)}, ${esc(r.nome)}${fe?' (feita, toque para desmarcar)':DIA?' (toque para marcar)':''}"><span class="hr">${esc(r.hora)}</span><span class="sp">${esc(r.nome)}</span>${fe?ck:DIA?'<span class="vz"></span>':'<span class="muted" style="font-size:19px">›</span>'}</button>`}).join('');
   aguaR();
   gabrielR()}
-/* consulta com os botões que cabem na situação. Usada no Início e na aba Gabriel */
+/* consulta com os botões que cabem na situação. Usada no Início e na aba Consultas */
 function consultaC(){const c=consultaH();if(!c)return '';const p=pediuRemarcar(),ok=confirmado(),b=(t,f,k)=>`<button class="btn ${k}" style="flex:1" onclick="${f}">${t}</button>`;
   return `<div class="card">${c}${entrarH()?`<div style="margin-top:12px">${entrarH()}</div>`:''}${DADOS.cons?`<div class="row" style="gap:8px;margin-top:12px">${p?b('Manter o atual',"responde('ok')",'sec')+b('Outro horário','remarcar()','sec'):(ok||diasConsulta()>7?'':b('Confirmar',"responde('ok')",'l'))+b('Remarcar','remarcar()','sec')}</div>`:''}</div>`}
 const recadoNovo=()=>{const r=rcChave();return !!r&&r!==leL('gfp-a-avisos',{}).r};
 function recadoLido(){localStorage.setItem('gfp-a-avisos',JSON.stringify({...leL('gfp-a-avisos',{}),r:rcChave()}));gabrielR()}
-/* Início: um assunto por vez, o mais importante. O resto fica na aba Gabriel, com um ponto no menu */
+/* Início: um assunto por vez, o mais importante. O resto fica na aba Consultas, com um ponto no menu */
 function gabrielR(){if(!DADOS)return;const d=diasConsulta(),ag=d!=null&&!confirmado()&&!pediuRemarcar()&&d<=7,um=$('#cRetorno'),perto=d!=null&&(d===0||ag),rn=recadoNovo();
   const alvo=perto&&d<=2?$('#tl'):$('#agua');if(um.nextElementSibling!==alvo)alvo.before(um);// perto do dia, a consulta sobe
   um.innerHTML=perto?consultaC():rn?`<div class="card">${recadoH()}<button class="btn sec" style="margin-top:12px" onclick="recadoLido()">Entendi</button></div>`:'';
   $('#cAviso').hidden=!!um.innerHTML||!PODE()||LIGADO();
   $('#gCons').innerHTML=consultaC()||'<div class="card"><b>Nenhuma consulta marcada</b><div class="muted">Quando o Gabriel marcar, ela aparece aqui.</div></div>';
   $('#gRec').hidden=!DADOS.recado?.texto;if(DADOS.recado?.texto)$('#gRec').innerHTML=recadoH();
-  const s=NO?.semana;$('#gSem').textContent=s?.q===qSem()?(s.s==='ok'?'Respondido: está tudo certo':'Respondido pelo WhatsApp'):'Responda em um toque ou fale com ele';
+  const s=NO?.semana;$('#gSem').textContent=s?.q===qSem()?(s.s==='ok'?'Respondido: está tudo certo':'Respondido pelo WhatsApp'):'Responda em um toque ou fale com o Gabriel';
   $('#pt').hidden=!(ag||rn||quartaApp())}
 
 /* dieta: cada refeição é uma página; dedo ou toque deslizam, sem redesenhar a tela */
