@@ -1634,7 +1634,7 @@ const VIEWS = {
       <div class="fil" id="fil" role="group" aria-label="Filtrar"></div><div class="card" id="list"></div>`;
     const L = $("#list", el), ativo = p => p.plano?.status === "ativo", H = hoje();
     const filtros = () => { const qd = quadroMes(H.slice(0, 7), H), falta = [...qd.sem, ...qd.marc].map(x => x.p);
-      return [["todos", "Todos", () => State.patients], ["falta", "Falta consultar no mês", () => falta], ["sem", "Sem consulta marcada", () => State.patients.filter(p => ativo(p) && !proxima(p))], ["venc", "Plano vencendo", () => State.patients.filter(p => planoInfo(p)?.alerta)],
+      return [["todos", "Todos", () => State.patients], ["uso", "Usam o app", () => appUso().sim], ["nuso", "Ainda não usam o app", () => appUso().nao], ["falta", "Falta consultar no mês", () => falta], ["sem", "Sem consulta marcada", () => State.patients.filter(p => ativo(p) && !proxima(p))], ["venc", "Plano vencendo", () => State.patients.filter(p => planoInfo(p)?.alerta)],
         ["app", "Atenção no app", () => State.patients.filter(p => ativo(p) && p.app?.pid && (semMarcar(p) || USO.d[p.app.pid]?.acessou === false || (USO.d[p.app.pid] && !p.app.notif)))], ["cad", "Cadastro incompleto", () => State.patients.filter(p => faltaDados(p).length)]]; };
     const pintaF = () => { $("#fil", el).innerHTML = filtros().map(([k, l, g]) => { const n = g().length; return n || k === "todos" || k === f ? `<button data-f="${k}" aria-pressed="${k === f}" class="${k === f ? "on" : ""}">${l} <b>${n}</b></button>` : ""; }).join("");
       $("#fil", el).querySelectorAll("[data-f]").forEach(b => (b.onclick = () => { f = b.dataset.f; State.param = { f }; pintaF(); draw(); })); };
@@ -1644,10 +1644,10 @@ const VIEWS = {
       L.innerHTML = ps.length ? `<table class="t"><tr><th>Nome</th><th>Idade</th><th>Plano</th><th>Consultas</th><th>Próxima consulta</th><th>Última avaliação</th><th>App</th></tr>
         ${ps.map(p => { const l = lastEval(p), px = proxima(p), s = f === "app" && semMarcar(p); return `<tr class="click" data-id="${p.id}"><td>${quem(p)}</td><td>${ageAt(p.nascimento) ?? "—"}</td><td>${chipPlano(p)}${chipModalidade(p)}</td><td>${chipContagem(p)}</td><td>${px ? `${fmtDate(px.data)} <span class="muted">${hm(px.hora)}</span>` : ativo(p) ? `<button class="btn ghost sm" data-qm="${p.id}">${icon("mais")} Marcar</button>` : '<span class="muted">—</span>'}</td><td>${l ? fmtDate(l.data) : '<span class="chip warn">sem avaliação</span>'}</td><td>${s ? `<small class="ct-n" style="margin:0 0 4px">${s.t}</small>` : ""}<div class="ct" data-uso="${p.id}">${chipUso(p)}</div></td></tr>`; }).join("")}</table>`
         : `<div class="empty">${State.patients.length ? "Ninguém por aqui." : "Nenhum paciente cadastrado ainda."}</div>`;
-      L.querySelectorAll("tr[data-id]").forEach(r => (r.onclick = e => { if (!e.target.closest("button")) go("paciente", r.dataset.id); }));
+      L.querySelectorAll("tr[data-id]").forEach(r => (r.onclick = e => { if (!e.target.closest("button")) go("paciente", f === "nuso" ? { id: r.dataset.id, tab: "app" } : r.dataset.id); }));
       L.querySelectorAll("[data-qm]").forEach(b => (b.onclick = () => consultaForm({ data: H }, State.patients.find(x => x.id === b.dataset.qm))));
     };
-    L._filtros = () => { pintaF(); if (f === "app") draw(); };
+    L._filtros = () => { pintaF(); if (["app", "uso", "nuso"].includes(f)) draw(); };
     $("#q", el).oninput = draw; $("#np", el).onclick = () => patientForm(); pintaF(); draw(); usoLer();
   },
 
@@ -2221,7 +2221,7 @@ const normNome = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerC
 /* ============================================================
    REGRAS DO CONSULTÓRIO: planos, consultas, financeiro, mensagens
    ============================================================ */
-const PLANOS = { avulsa: ["Avulsa", 0], mensal: ["Mensal", 1], trimestral: ["Trimestral", 3], semestral: ["Semestral", 6], gratuidade: ["Gratuidade", 0] };
+const PLANOS = { avulsa: ["Avulsa", 0], mensal: ["Mensal", 1], trimestral: ["Trimestral", 3], semestral: ["Semestral", 6], gratuidade: ["Gratuidade", 0], recorrente: ["Recorrente InfinitePay", 0] };
 const PLANO_ST = { ativo: ["Ativo", "ok"], suspenso: ["Suspenso", "bad"], congelado: ["Congelado", "info"] };
 const CONS_ST = {
   aguardando: ["Aguardando", "#FFC857"], confirmada: ["Confirmada", "#46D9C0"], realizada: ["Realizada", "#C6F36B"],
@@ -2287,11 +2287,15 @@ const atendida = c => c.status === "realizada" || (passou(c) && ["aguardando", "
 const valorDe = (c, p) => c.valor != null && c.valor !== "" ? +c.valor : (p.plano?.tipo === "gratuidade" ? 0 : +(p.plano?.valor || 0));
 const proxima = p => consultasDe(p).find(c => !passou(c) && !["cancelada", "faltou"].includes(c.status));
 const ultima = p => consultasDe(p).filter(atendida).at(-1);
+/* recorrente: a InfinitePay cobra todo dia 15. As consultas desse período não viram pendência nem cobrança aqui; as anteriores seguem como estavam */
+const recorrente = (c, p) => [p.plano, ...(p.planosAnteriores || [])].some(x => x?.tipo === "recorrente" && x.inicio && c.data >= x.inicio && !(x.vence && c.data >= x.vence));
+const emAberto = (c, p) => atendida(c) && c.pagamento !== "pago" && valorDe(c, p) > 0 && !recorrente(c, p);
 /* contagem do plano (feitas/total). Total: avulsa 1, mensal 1, trimestral 3, semestral 6, gratuidade 3; falta e cancelada não contam */
 function contagemPlano(p) {
   const pl = p.plano, feitas = (p.consultas || []).filter(atendida), tipo = PLANOS[pl?.tipo];
   if (!tipo) return { n: feitas.length, aviso: "falta o plano" };
   if (pl.tipo === "avulsa") return { n: proxima(p) ? 0 : Math.min(1, feitas.length), total: 1 }; // cada avulsa é uma conta nova
+  if (pl.tipo === "recorrente") return { n: feitas.filter(c => c.data >= (pl.inicio || "")).length };
   const total = pl.tipo === "gratuidade" ? 3 : tipo[1], n = feitas.filter(c => !pl.inicio || c.data >= pl.inicio).length;
   if (pl.inicio) return { n, total };
   // sem início não dá para separar os ciclos: só vale como contagem do plano se couber nele
@@ -2308,18 +2312,18 @@ function tipoSugerido(p) { return (p.consultas || []).some(c => !["cancelada", "
 
 /* ---------- financeiro ---------- */
 function financeiroMes(ym) {
-  let recebido = 0, aberto = 0, atend = 0;
+  let recebido = 0, aberto = 0, atend = 0, rec = 0;
   for (const c of todasConsultas()) {
     if (!c.data.startsWith(ym) || !atendida(c)) continue;
     const v = valorDe(c, c.p); atend++;
-    if (c.pagamento === "pago") recebido += v; else aberto += v;
+    if (c.pagamento === "pago") recebido += v; else if (recorrente(c, c.p)) rec++; else aberto += v;
   }
-  return { ym, recebido, aberto, atend, ticket: atend ? (recebido + aberto) / atend : 0 };
+  return { ym, recebido, aberto, atend, ticket: atend - rec ? (recebido + aberto) / (atend - rec) : 0 };
 }
 function mesesAte(ym, n) { const out = []; let d = dt(ym + "-15"); for (let i = 0; i < n; i++) { out.unshift(isoLocal(d).slice(0, 7)); d.setMonth(d.getMonth() - 1); } return out; }
 /* inadimplente = consulta atendida de mês anterior que não está paga */
-const inadimplentes = () => todasConsultas().filter(c => atendida(c) && c.pagamento !== "pago" && c.data.slice(0, 7) < hoje().slice(0, 7) && valorDe(c, c.p) > 0);
-const pendentesPaciente = p => (p.consultas || []).filter(c => atendida(c) && c.pagamento !== "pago" && valorDe(c, p) > 0);
+const inadimplentes = () => todasConsultas().filter(c => emAberto(c, c.p) && c.data.slice(0, 7) < hoje().slice(0, 7));
+const pendentesPaciente = p => (p.consultas || []).filter(c => emAberto(c, p));
 
 /* ---------- mensagens de WhatsApp ---------- */
 /* 3 versões de cada mensagem, no mesmo tom: chave, chave2 e chave3. config.msgs3 = as que ele editou (config.msgs guardava as antigas, informais) */
@@ -2917,7 +2921,7 @@ function mensagensHoje() {
       const d = diffDays(H, c.data);
       if (d === 0 && !passou(c) && faltaConf({ ...c, p }) && !confEnviada({ ...c, p })) out.push({ tipo: "manha", p, c, chave: "manha:" + c.id, quando: c.data + c.hora });
       if (!noApp(p) && c.status === "confirmada" && d === (cfg.lembreteDias ?? 1) && !ja(p, "lembrete:" + c.id)) out.push({ tipo: "lembrete", p, c, chave: "lembrete:" + c.id, quando: c.data + c.hora });
-      if (atendida(c) && c.pagamento !== "pago" && valorDe(c, p) > 0 && diffDays(c.data, H) >= 3 && !ja(p, "cobranca:" + c.id)) out.push({ tipo: "cobranca", p, c, chave: "cobranca:" + c.id, quando: c.data });
+      if (emAberto(c, p) && diffDays(c.data, H) >= 3 && !ja(p, "cobranca:" + c.id)) out.push({ tipo: "cobranca", p, c, chave: "cobranca:" + c.id, quando: c.data });
     }
     const u = ultima(p), ac = cfg.acompDias ?? 7;
     if (u && !noApp(p)) { const d = diffDays(u.data, H), prox = proxima(p); if (d >= ac && d <= ac + 3 && !(prox && diffDays(H, prox.data) <= 2) && !ja(p, "acomp:" + u.id)) out.push({ tipo: "acompanhamento", p, c: u, chave: "acomp:" + u.id, quando: u.data }); }
@@ -2971,9 +2975,10 @@ function abaPlano(T, p) {
       <div class="row">
         <div class="field"><span class="label">Tipo</span><select id="pt">${Object.entries(PLANOS).map(([k, [l]]) => `<option value="${k}" ${pl.tipo === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
         <div class="field"><span class="label">Início</span><input type="date" id="pi" value="${pl.inicio || ""}">${pl.inicio ? "" : '<small class="muted" style="display:block;margin-top:4px">Preencha para o app calcular o vencimento.</small>'}</div>
-        <div class="field"><span class="label">Valor por consulta (R$)</span><input class="num" id="pv" inputmode="decimal" value="${pl.valor ?? ""}"></div>
+        <div class="field"><span class="label" id="pvL">${pl.tipo === "recorrente" ? "Valor por mês (R$)" : "Valor por consulta (R$)"}</span><input class="num" id="pv" inputmode="decimal" value="${pl.valor ?? ""}"></div>
         <div class="field"><span class="label">Atendimento</span><div class="seg" id="pm">${Object.entries(MODALIDADES).map(([k, l]) => `<button type="button" data-m="${k}" class="${(pl.modalidade || "presencial") === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
       </div>
+      <p class="note" id="pRec" ${pl.tipo === "recorrente" ? "" : "hidden"}>A InfinitePay cobra todo dia 15. A partir da data de início, as consultas não ficam pendentes e não há mensagem de cobrança nem de renovação. O que já estava em aberto antes continua aparecendo.</p>
       <div class="field"><span class="label">Observações do plano</span><input id="po" value="${esc(pl.obs)}"></div>
       <div class="actions" style="justify-content:flex-start"><button class="btn accent" id="ps">${p.plano ? "Salvar alterações" : "Cadastrar plano"}</button>
         ${i?.vence ? `<button class="btn ghost" id="pr" style="white-space:normal;max-width:100%">Renovar (novo ciclo a partir de ${i.vence < hoje() ? "hoje" : fmtDate(i.vence)})</button>` : ""}</div></div>
@@ -2986,8 +2991,14 @@ function abaPlano(T, p) {
   </div>
   ${(p.planosAnteriores || []).length ? `<div class="card" style="margin-top:16px"><h3>Planos anteriores</h3><table class="t"><tr><th>Tipo</th><th>Início</th><th>Vencimento</th><th class="r">Valor</th></tr>${p.planosAnteriores.slice().reverse().map(x => `<tr><td>${PLANOS[x.tipo]?.[0]}</td><td>${fmtDate(x.inicio)}</td><td>${fmtDate(x.vence)}</td><td class="r">${brl(+x.valor || 0)}</td></tr>`).join("")}</table></div>` : ""}`;
   const salvar = async msg => { await Store.savePatient(p); toast(msg); go("paciente", { id: p.id, tab: "plano" }); };
+  $("#pt", T).onchange = e => { // trocar para recorrente sugere começar quando o plano atual acaba
+    const rec = e.target.value === "recorrente"; $("#pRec", T).hidden = !rec; $("#pvL", T).textContent = rec ? "Valor por mês (R$)" : "Valor por consulta (R$)";
+    if (p.plano) $("#pi", T).value = e.target.value === pl.tipo || (!rec && pl.tipo !== "recorrente") ? pl.inicio || "" : rec && i?.vence > hoje() ? i.vence : hoje();
+  };
   $("#ps", T).onclick = () => {
-    const modA = pl.modalidade;
+    const modA = pl.modalidade, tp = $("#pt", T).value, ini = $("#pi", T).value;
+    if (tp === "recorrente" && !ini) return toast("Preencha a data de início da recorrência.");
+    if (p.plano && tp !== pl.tipo && [tp, pl.tipo].includes("recorrente")) (p.planosAnteriores ||= []).push({ tipo: pl.tipo, inicio: pl.inicio, vence: ini, valor: pl.valor });
     p.plano = { ...pl, modalidade: $("#pm .on", T)?.dataset.m || "presencial", tipo: $("#pt", T).value, inicio: $("#pi", T).value || "", valor: num($("#pv", T).value) ?? 0, obs: $("#po", T).value.trim(), status: pl.status || "ativo", congelamentos: pl.congelamentos || [] };
     // mudou o atendimento do plano: as consultas em aberto que seguiam o plano mudam junto
     if (modA !== p.plano.modalidade) for (const c of p.consultas || []) if (c.mod === modA && !passou(c) && ["aguardando", "confirmada"].includes(c.status)) c.mod = p.plano.modalidade;
@@ -3020,7 +3031,7 @@ function abaFinanceiro(T, p) {
     <div class="card kpi tilt" style="--c:#46D9C0"><div class="head"><span class="label">Atendimentos</span><span class="ic">${icon("check")}</span></div><div class="v">${cs.filter(atendida).length}</div><div class="s">${cs.filter(c => c.status === "faltou").length} falta(s)</div></div></div>
     <div class="card" style="margin-top:16px"><h3>Consultas</h3>${cs.length ? `<table class="t"><tr><th>Data</th><th>Tipo</th><th>Status</th><th class="r">Valor</th><th class="r">Pagamento</th><th></th></tr>
       ${cs.map(c => { const at = atendida(c); return `<tr><td><b>${fmtDate(c.data)}</b> <span class="muted">${hm(c.hora)}</span></td><td>${TIPOS[c.tipo]?.[0]}${modTxt(c, p)}</td><td><span class="dot-st" style="--c:${CONS_ST[at && c.status !== "realizada" ? "realizada" : c.status][1]}"></span>${CONS_ST[c.status][0]}</td><td class="r">${brl(valorDe(c, p))}</td>
-      <td class="r">${at && valorDe(c, p) === 0 ? '<span class="chip">gratuito</span>' : at ? `<button class="pay ${c.pagamento === "pago" ? "on" : ""}" data-pay="${c.id}">${c.pagamento === "pago" ? "✓ Pago" : "Pendente"}</button>` : '<span class="muted">—</span>'}</td><td class="r"><button class="btn ghost sm" data-ec="${c.id}">Abrir</button></td></tr>`; }).join("")}</table>` : '<div class="empty">Nenhuma consulta ainda.</div>'}</div>`;
+      <td class="r">${at && valorDe(c, p) === 0 ? '<span class="chip">gratuito</span>' : at && recorrente(c, p) && c.pagamento !== "pago" ? '<span class="chip">InfinitePay</span>' : at ? `<button class="pay ${c.pagamento === "pago" ? "on" : ""}" data-pay="${c.id}">${c.pagamento === "pago" ? "✓ Pago" : "Pendente"}</button>` : '<span class="muted">—</span>'}</td><td class="r"><button class="btn ghost sm" data-ec="${c.id}">Abrir</button></td></tr>`; }).join("")}</table>` : '<div class="empty">Nenhuma consulta ainda.</div>'}</div>`;
   T.querySelectorAll("[data-ec]").forEach(b => (b.onclick = () => consultaForm({ ...p.consultas.find(c => c.id === b.dataset.ec) }, p)));
   T.querySelectorAll("[data-pay]").forEach(b => (b.onclick = async () => {
     const c = p.consultas.find(x => x.id === b.dataset.pay);
@@ -3100,7 +3111,7 @@ function miniMes(ref) {
 /* ---------- marcar / editar consulta ---------- */
 /* v17: terças e quintas = dias sem atendimento (só muda a cor) */
 /* horários de atendimento: config.atende = { 0: null, 1: ["08:00", "20:00"], ... } (0 = domingo; null = não atende). Sem configurar: os horários que ele passou em 29/12/2026. config.atendeAte = último dia em que valem; depois dele o app não oferece horário */
-const ATENDE = { 0: null, 1: ["10:00", "20:00"], 2: null, 3: ["10:00", "20:00"], 4: null, 5: ["10:00", "15:00"], 6: ["14:00", "16:00"] };
+const ATENDE = { 0: null, 1: ["10:00", "21:00"], 2: null, 3: ["10:00", "21:00"], 4: null, 5: ["10:00", "15:00"], 6: ["14:00", "16:00"] };
 const atendeDia = d => (State.config?.atende || ATENDE)[d] || null, atendeAte = () => State.config?.atendeAte ?? "2027-02-28";
 const feriado = iso => { // nacionais, Carnaval, Corpus Christi e o estadual do ES (Nossa Senhora da Penha, 8 dias depois da Páscoa)
   const fx = { "01-01": "Ano-Novo", "04-21": "Tiradentes", "05-01": "Dia do Trabalho", "09-07": "Independência", "10-12": "Nossa Senhora Aparecida", "11-02": "Finados", "11-15": "Proclamação da República", "11-20": "Consciência Negra", "12-25": "Natal" }[iso.slice(5)]; if (fx) return fx;
@@ -3240,6 +3251,7 @@ VIEWS.financeiro = el => {
   const var_ = fAnt.recebido ? ((f.recebido - fAnt.recebido) / fAnt.recebido) * 100 : null;
   const consMes = todasConsultas().filter(c => c.data.startsWith(ym) && atendida(c)).sort((a, b) => (b.data + b.hora).localeCompare(a.data + a.hora));
   const ativos = State.patients.filter(p => p.plano?.status === "ativo");
+  const recs = ativos.filter(p => p.plano.tipo === "recorrente" && p.plano.inicio <= hoje()), prev = recs.reduce((s, p) => s + (+p.plano.valor || 0), 0);
   el.innerHTML = `<div class="toolbar"><div class="row-c"><button class="btn ghost sm" id="mp">${icon("setaE")}</button><h3 style="margin:0 10px;text-transform:capitalize">${mesLongo(ym)}</h3><button class="btn ghost sm" id="mn" ${ym >= ymAtual ? "disabled" : ""}>${icon("seta")}</button>${ym !== ymAtual ? '<button class="btn ghost sm" id="ma" style="margin-left:8px">Mês atual</button>' : ""}</div></div>
     <div class="grid g4">
       <div class="card kpi tilt fade" style="--c:#C6F36B"><div class="head"><span class="label">Arrecadado</span><span class="ic">${icon("financeiro")}</span></div><div class="v">${brl(f.recebido)}</div><div class="s">${var_ != null ? `<span class="dl ${var_ >= 0 ? "good" : "bad"}">${var_ >= 0 ? "▲" : "▼"} ${fmt(Math.abs(var_), 0)}%</span> vs mês anterior` : "pagamentos recebidos"}</div></div>
@@ -3247,6 +3259,7 @@ VIEWS.financeiro = el => {
       <div class="card kpi tilt fade" style="--c:#46D9C0;animation-delay:120ms"><div class="head"><span class="label">Atendimentos</span><span class="ic">${icon("check")}</span></div><div class="v">${f.atend}</div><div class="s">ticket médio ${brl(f.ticket)}</div></div>
       <div class="card kpi tilt fade" style="--c:#A68CFF;animation-delay:180ms"><div class="head"><span class="label">Planos ativos</span><span class="ic">${icon("pacientes")}</span></div><div class="v">${ativos.length}</div><div class="s">${State.patients.filter(p => p.plano?.status === "congelado").length} congelado(s) · ${State.patients.filter(p => p.plano?.status === "suspenso").length} suspenso(s)</div></div>
     </div>
+    ${recs.length ? `<div class="card fade" id="finRec" style="margin-top:16px"><h3>Recorrentes na InfinitePay</h3><p><b>${recs.length} ${recs.length === 1 ? "paciente" : "pacientes"}, ${brl(prev)} previstos por mês</b>, com vencimento todo dia 15.</p><p class="muted" style="margin-top:4px">A Central não fica sabendo se o pagamento caiu, por isso este valor não entra em Arrecadado. Depois do dia 15, confira quem está atrasado no app da InfinitePay, em Vender, Planos e Recorrências.</p></div>` : ""}
     <div class="grid g3" style="margin-top:16px">
       <div class="card span2 fade" style="animation-delay:200ms"><div class="card-h"><h3>Arrecadação por mês</h3><span class="muted" style="font-size:12.5px">últimos 12 meses · o mês atual fecha sozinho na virada</span></div>
         <div class="chart-wrap" id="bars">${graficoBarras(meses.map(x => ({ rotulo: mesLabel(x.m), titulo: mesLongo(x.m), v: x.recebido, v2: x.aberto, destaque: x.m === ym })))}</div></div>
@@ -3256,7 +3269,7 @@ VIEWS.financeiro = el => {
     </div>
     <div class="grid g2" style="margin-top:16px">
       <div class="card fade" style="animation-delay:300ms"><h3>Atendimentos de ${mesLongo(ym).split(" ")[0]}</h3>${consMes.length ? `<table class="t"><tr><th>Paciente</th><th>Data</th><th class="r">Valor</th><th class="r">Pagamento</th></tr>
-        ${consMes.map(c => `<tr><td>${quem(c.p)}</td><td>${fmtDate(c.data)}</td><td class="r">${brl(valorDe(c, c.p))}</td><td class="r">${valorDe(c, c.p) === 0 ? '<span class="chip">gratuito</span>' : `<button class="pay ${c.pagamento === "pago" ? "on" : ""}" data-pay="${c.p.id}|${c.id}">${c.pagamento === "pago" ? "✓ Pago" : "Pendente"}</button>`}</td></tr>`).join("")}</table>` : '<div class="empty">Nenhum atendimento neste mês.</div>'}</div>
+        ${consMes.map(c => `<tr><td>${quem(c.p)}</td><td>${fmtDate(c.data)}</td><td class="r">${brl(valorDe(c, c.p))}</td><td class="r">${valorDe(c, c.p) === 0 ? '<span class="chip">gratuito</span>' : recorrente(c, c.p) && c.pagamento !== "pago" ? '<span class="chip">InfinitePay</span>' : `<button class="pay ${c.pagamento === "pago" ? "on" : ""}" data-pay="${c.p.id}|${c.id}">${c.pagamento === "pago" ? "✓ Pago" : "Pendente"}</button>`}</td></tr>`).join("")}</table>` : '<div class="empty">Nenhum atendimento neste mês.</div>'}</div>
       <div class="card fade" style="animation-delay:340ms"><h3>Extrato mensal</h3>${comDados.length ? `<table class="t"><tr><th>Mês</th><th class="r">Atend.</th><th class="r">Arrecadado</th><th class="r">Em aberto</th></tr>
         ${comDados.slice().reverse().map(x => `<tr class="click" data-ym="${x.m}"><td style="text-transform:capitalize">${mesLongo(x.m)}</td><td class="r">${x.atend}</td><td class="r"><b>${brl(x.recebido)}</b></td><td class="r ${x.aberto ? "warn-t" : ""}">${brl(x.aberto)}</td></tr>`).join("")}
         <tr class="tot"><td>Total</td><td class="r">${comDados.reduce((s, x) => s + x.atend, 0)}</td><td class="r">${brl(comDados.reduce((s, x) => s + x.recebido, 0))}</td><td class="r">${brl(comDados.reduce((s, x) => s + x.aberto, 0))}</td></tr></table>` : '<div class="empty">Sem atendimentos ainda.</div>'}</div>
@@ -3388,13 +3401,14 @@ VIEWS.home = el => {
         ${depois.length ? `<span class="label" style="display:block;margin:16px 0 2px">Próximos dias</span>${depois.map(c => linha(c, true)).join("")}` : ""}</div>
     </div><div class="h-col">
       <div class="card fade" id="hPre"></div>
-      ${qd.ativos ? `<button class="card fade h-mes" id="hMes"><span><b>${fez} de ${qd.ativos} ${qd.ativos === 1 ? "paciente já consultou" : "pacientes já consultaram"} em ${mes}</b><small>${faltam ? `Ver ${faltam === 1 ? "quem falta" : `os ${faltam} que faltam`}` : "Todos em dia"}</small><span class="pbar"><span style="width:${100 * fez / qd.ativos}%"></span></span></span>${icon("seta")}</button>` : ""}
+      ${qd.ativos ? `<button class="card fade h-mes" id="hMes"><span><b>${fez} de ${qd.ativos} ${qd.ativos === 1 ? "paciente já consultou" : "pacientes já consultaram"} em ${mes}</b><small>${faltam ? `Ver ${faltam === 1 ? "quem falta" : `os ${faltam} que faltam`}` : "Todos em dia"}</small><span class="pbar"><span style="width:${100 * fez / qd.ativos}%"></span></span></span>${icon("seta")}</button>` : ""}<div id="hUso"></div>
     </div></div>`;
   pintaPrecisa(); usoLer(); PC.ligarBotoes();
   $("#hMarcar", el).onclick = () => consultaForm({ data: H });
   $("#hAg2", el).onclick = () => go("agenda");
   if ($("#hCom", el)) $("#hCom", el).onclick = () => go("paciente", { id: alvo.p.id, tab: "consulta", data: H });
   if ($("#hFic", el)) $("#hFic", el).onclick = () => go("paciente", { id: alvo.p.id });
+  pintaUsoApp();
   if ($("#hMes", el)) $("#hMes", el).onclick = () => go("pacientes", { f: "falta" });
   el.querySelectorAll("[data-c]").forEach(r => (r.onclick = () => { const p = State.patients.find(x => x.id === r.dataset.p); consultaForm({ ...p.consultas.find(c => c.id === r.dataset.c) }, p); }));
 };
@@ -4105,6 +4119,13 @@ function chipUso(p) {
   const u = USO.d[p.app.pid]; if (!u) return `<span class="muted">${Nuvem.ativada() ? "app: verificando…" : "app: ligue a nuvem"}</span>`;
   return u.acessou ? `<span class="chip ok">acessou o app</span>${p.app.notif ? "" : '<small class="ct-n">sem notificações</small>'}${u.visto ? `<small class="ct-n">${diasTxt(diffDays(isoLocal(new Date(u.visto.em)), hoje()))}</small>` : ""}` : '<span class="chip warn">não acessou o app</span>';
 }
+/* quem já entrou no app, entre os de plano ativo. "nao" = ainda não entrou ou o acesso nem foi enviado; sem leitura da nuvem, não conta */
+function appUso() {
+  const a = State.patients.filter(p => p.plano?.status === "ativo"), sim = a.filter(p => USO.d[p.app?.pid]?.acessou);
+  return { n: a.length, sim, nao: a.filter(p => !p.app?.pid || USO.d[p.app.pid]?.acessou === false), ok: USO.em > 0 || !a.some(p => p.app?.pid) };
+}
+const cartaoUsoApp = () => { const u = appUso(); return u.ok && u.n ? `<button class="card h-mes" data-uapp style="width:100%"><span><b>${u.sim.length} de ${u.n} ${u.n === 1 ? "paciente já usa" : "pacientes já usam"} o app</b><small>${u.nao.length ? `Ver ${u.nao.length === 1 ? "quem ainda não usa" : `os ${u.nao.length} que ainda não usam`}` : "Todos já entraram"}</small><span class="pbar"><span style="width:${100 * u.sim.length / u.n}%"></span></span></span>${icon("seta")}</button>` : ""; };
+const pintaUsoApp = () => { const b = $("#hUso"); if (b) { b.innerHTML = cartaoUsoApp(); const x = $("[data-uapp]", b); if (x) x.onclick = () => go("pacientes", { f: "nuso" }); } };
 /* o que a pessoa deixou de marcar. Só plano ativo, com dieta, que já entrou; água só com o controle ligado */
 function semMarcar(p) {
   const u = USO.d[p.app?.pid]; if (!u?.acessou || !u.marcas || !p.app.dieta || !appAtivo(p)) return null;
@@ -4120,7 +4141,7 @@ function semMarcar(p) {
 const recadosNovos = p => (USO.d[p.app?.pid]?.notas || []).filter(t => t > (p.app.notasVistas || 0)).length;
 function usoPintar() {
   document.querySelectorAll("[data-uso]").forEach(x => { const p = State.patients.find(q => q.id === x.dataset.uso); if (p) x.innerHTML = chipUso(p); });
-  if (State.view === "home" && $("#hPre")) { pintaPrecisa(); const b = $('.nav [data-v="home"] .nb'), n = precisa().length; if (b) b.textContent = n; }
+  if (State.view === "home" && $("#hPre")) { pintaPrecisa(); pintaUsoApp(); const b = $('.nav [data-v="home"] .nb'), n = precisa().length; if (b) b.textContent = n; }
   if (State.view === "pacientes") $("#list")?._filtros?.();
 }
 
