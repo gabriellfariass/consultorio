@@ -493,20 +493,20 @@ function confete(n){if(matchMedia('(prefers-reduced-motion:reduce)').matches)ret
 /* avisos ao abrir o app, um por vez, o mais importante primeiro: consulta (2 dias antes, véspera e dia), recado novo, pergunta de quarta e pedido dos lembretes.
    Os dois últimos só se nada mais apareceu no dia. O fechado fica em gfp-a-avisos = {c:dia+consulta, r:recado, d:último dia em que apareceu algo} */
 let AVS=null;
-const CONVITES=[['deixa comigo','Eu te lembro da água e da consulta. Você só vive o seu dia.'],['posso te dar uma força?','Um lembrete leve de água e um aviso antes da consulta. Se cansar da água, é só desligar em Ajustes.'],['um toque e pronto','Com os lembretes ligados, você não precisa guardar a data da consulta na cabeça.']];
+const CONVITES=[['ative os lembretes','Para não perder o horário da consulta. Leva um toque.'],['lembretes no celular','Água durante o dia e um aviso antes da consulta. Se preferir, desligue os de água em Ajustes.'],['sua consulta, sem esquecer','Ative os lembretes e receba um aviso 2 dias antes e no dia.']];
 function avisar(){setTimeout(()=>{if(!S||!DADOS||document.querySelector('#guia.on,#folha.on,#atalhos.on,#anotar.on,#bq:focus'))return;
   const v=leL('gfp-a-avisos',{}),h=hojeISO(),d=diasConsulta(),rc=DADOS.recado,c=h+' '+DADOS.retorno+' '+DADOS.mod,r=rc?.texto?(rc.data||'')+' '+rc.texto:'',q=quartaApp();
   const bt=(t,f,k='sec')=>`<button class="btn ${k}" onclick="${f}">${t}</button>`,mostra=(t,corpo,bts,m)=>{abre(`<div class="row" style="margin:5px 0 8px"><h2 class="h sp" style="font-size:23px">${t}</h2><button class="ib" style="background:var(--card2);margin-right:-4px" aria-label="Fechar" onclick="fecha()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${corpo}<div style="display:grid;gap:8px;margin-top:16px">${bts}</div>`);AVS={...v,...m,d:h}};
-  if(d!=null&&d<=2&&c!==v.c)return mostra(['é hoje!','é amanhã!','tá chegando!'][d],consultaH(),confirmado()||pediuRemarcar()?(entrarH()||bt('Combinado','fecha()','l')):bt('Confirmar presença',"responde('ok')",'l')+bt('Preciso remarcar',"responde('remarcar')"),{c});
+  if(d!=null&&d<=2&&c!==v.c)return mostra(['é hoje','é amanhã','consulta em 2 dias'][d],consultaH(),confirmado()||pediuRemarcar()?(entrarH()||bt('Entendi','fecha()','l')):bt('Confirmar presença',"responde('ok')",'l')+bt('Preciso remarcar',"responde('remarcar')"),{c});
   if(r&&r!==v.r)return mostra('chegou recado',recadoH(),bt('Entendi','fecha()','l'),{r});
   if(v.d===h)return;
-  if(q){const m=semConsulta();return mostra('como foi a semana?',`<p class="small">Se algo não encaixou na dieta, me chama que a gente ajusta junto.${m?' Aproveita e já marca a próxima consulta.':''}</p>`,bt('Falar com o Gabriel',"semana('zap')",'l')+bt('Tá tudo certo',"semana('ok')"),{})}
+  if(q){const m=semConsulta();return mostra('como foi a sua semana?',`<p class="small">Se algo na dieta não funcionou, fale comigo e nós ajustamos.${m?' Aproveite para marcar a próxima consulta.':''}</p>`,bt('Falar com o Gabriel',"semana('zap')",'l')+bt('Está tudo certo',"semana('ok')"),{})}
   const cv=CONVITES[Math.floor(Date.parse(h)/864e5)%CONVITES.length];
-  if(PODE()?!LIGADO():IOS&&!INSTALADO())PODE()?mostra(cv[0],`<p class="small">${cv[1]}</p>`,bt('Ativar lembretes','fecha();ativarAvisos()','l')+bt('Hoje não','fecha()'),{}):mostra('deixa o app na sua tela','<p class="small">Fica mais fácil de abrir, e é pelo ícone que os lembretes funcionam no iPhone.</p>',bt('Ver como faz','fecha();abrirGuia(0)','l')+bt('Hoje não','fecha()'),{})},500)}
+  if(PODE()?!LIGADO():IOS&&!INSTALADO())PODE()?mostra(cv[0],`<p class="small">${cv[1]}</p>`,bt('Ativar lembretes','fecha();ativarAvisos()','l')+bt('Hoje não','fecha()'),{}):mostra('instale o app na tela inicial','<p class="small">Fica mais fácil de abrir, e é pelo ícone que os lembretes funcionam no iPhone.</p>',bt('Ver como faz','fecha();abrirGuia(0)','l')+bt('Hoje não','fecha()'),{})},500)}
 /* pergunta de quarta: das 18h de quarta até sexta, uma resposta por semana. "Não recebe mensagens" na Central também tira a pergunta */
 function quartaApp(){const n=new Date(),a=(n.getDay()+4)%7;if(a>2||(!a&&n.getHours()<18)||DADOS.quieto||!DADOS.dieta)return '';const q=hojeISO(diaMenos(a));return NO?.semana?.q===q||localStorage.getItem('gfp-a-semana')===q?'':q}
 function semana(s){const q=quartaApp();fecha();if(q){localStorage.setItem('gfp-a-semana',q);grava('semana',{q,s}).then(ok=>{if(!ok)localStorage.removeItem('gfp-a-semana')})}
-  if(s==='zap')zap(semConsulta()?'Oi, Gabriel! Quero falar da minha semana e marcar a próxima consulta. ':'Oi, Gabriel! Sobre a minha semana com a dieta: ');else toast('Boa! O Gabriel vai gostar de saber.')}
+  if(s==='zap')zap(semConsulta()?'Oi, Gabriel! Quero falar da minha semana e marcar a próxima consulta. ':'Oi, Gabriel! Sobre a minha semana com a dieta: ');else toast('Que bom! Tenha uma ótima semana.')}
 const semConsulta=()=>{const u=DADOS.evol?.datas?.at(-1);return diasConsulta()==null&&!!u&&Date.now()-new Date(u.split('/').reverse().join('-')+'T12:00')>25*864e5};
 /* grava em pac/<pid>/<no> com a hora do servidor; keepalive porque o WhatsApp pode abrir por cima */
 async function grava(no,v){try{const r=await fetch(url('pac/'+S.pid+'/'+no),{method:'PUT',keepalive:true,body:JSON.stringify({...v,em:{'.sv':'timestamp'}})});if(r.ok&&NO)NO[no]=await r.json();return r.ok}catch(e){return false}}
@@ -514,7 +514,7 @@ async function grava(no,v){try{const r=await fetch(url('pac/'+S.pid+'/'+no),{met
 const respondeu=s=>NO?.conf?.s===s&&NO.conf.c===DADOS.cons,confirmado=()=>!!DADOS.ok||respondeu('ok'),pediuRemarcar=()=>!DADOS.ok&&respondeu('remarcar');
 async function responde(s){const rt=DADOS.retorno,g=grava('conf',{c:DADOS.cons,s});fecha();
   if(s==='remarcar')zap(`Oi, Gabriel! Preciso remarcar a minha consulta de ${dataBR(rt).slice(0,5)}${rt.length>10?', às '+rt.slice(11,16):''}. Quais horários você tem?`);
-  if(await g){homeR();toast(s==='ok'?'Presença confirmada. Te espero!':'Pedido enviado para o Gabriel')}else toast('Não deu para enviar. Confira a internet e tente de novo.')}
+  if(await g){homeR();toast(s==='ok'?'Presença confirmada. Até lá!':'Pedido enviado para o Gabriel')}else toast('Não deu para enviar. Confira a internet e tente de novo.')}
 const entrarH=()=>diasConsulta()===0&&DADOS.mod==='Online'&&/^https:\/\//.test(DADOS.link||'')?`<a class="btn l" style="text-decoration:none" href="${esc(DADOS.link)}" target="_blank" rel="noopener noreferrer">Entrar no Meet</a>`:'';
 function abre(html){$('#fc').innerHTML=html;$('#veu').classList.add('on');$('#folha').classList.add('on')}
 function fecha(){if(AVS){localStorage.setItem('gfp-a-avisos',JSON.stringify(AVS));AVS=null}['#veu','#folha','#atalhos'].forEach(x=>$(x).classList.remove('on'));$('#mais1').setAttribute('aria-expanded','false')}

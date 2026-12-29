@@ -24,7 +24,7 @@ if((await api('config/vapid'))!==VPUB&&!DRY)await api('config/vapid',{method:'PU
 webpush.setVapidDetails('https://gabriellfariass.github.io/consultorio/paciente/',VPUB,VPRIV);
 const T=arg('agora')?Date.parse(arg('agora')):Date.now(),agora=new Date(T-3*3600e3);// Brasília (UTC-3)
 const hora=agora.getUTCHours(),dia=hora>=8&&hora<=20;const hoje=agora.toISOString().slice(0,10);
-const AGUA=['Hora da água 💧','Bora um copo de água? 💧','Lembrete: beba água agora 💧','Já bebeu água nas últimas horas? 💧'];
+const AGUA=['Hora da água 💧','Que tal um copo de água? 💧','Lembrete: beba água agora 💧','Já bebeu água nas últimas horas? 💧'];
 // só envia para serviços de notificação conhecidos (Google/Chrome, Apple, Mozilla, Microsoft)
 const PUSH_OK=/^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)\//;
 let env=0,rem=0;const log=[];
@@ -38,17 +38,17 @@ const quarta=agora.getUTCDay()===3&&hora>=18&&hora<=21;
 const SEM=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 for(const[pid,p]of Object.entries(pac)){if(!p||p.ativo!==true||!p.push)continue;const av=depois[pid]={...antes[pid]},manda=(m,TTL,urg)=>enviar(p.push,`pac/${pid}/push`,m,pid.slice(0,6)+'… '+m.tag,TTL,urg);
   const cada=p.agua===false?0:+p.agua>1?+p.agua:2;// 10 min de folga: um disparo adiantado não perde a vez
-  if(dia&&cada&&T-(av.a||0)>=cada*3600e3-600e3){av.a=T;await manda({titulo:AGUA[hora%AGUA.length],texto:'Seu corpo agradece. Toque para ver sua próxima refeição.',tag:'agua'},3600)}
-  if(quarta&&av.s!==hoje&&!(await api(`pac/${pid}/quieto`))&&(await api(`pac/${pid}/semana`))?.q!==hoje&&await manda({titulo:'Como foi a sua semana?',texto:'Me conta no app, é rapidinho. Se algo não encaixou, a gente ajusta junto.',tag:'semana'},4*3600))av.s=hoje;
+  if(dia&&cada&&T-(av.a||0)>=cada*3600e3-600e3){av.a=T;await manda({titulo:AGUA[hora%AGUA.length],texto:'Toque para ver a próxima refeição.',tag:'agua'},3600)}
+  if(quarta&&av.s!==hoje&&!(await api(`pac/${pid}/quieto`))&&(await api(`pac/${pid}/semana`))?.q!==hoje&&await manda({titulo:'Como foi a sua semana?',texto:'Conte no app como foi com a dieta. Se algo não funcionou, nós ajustamos.',tag:'semana'},4*3600))av.s=hoje;
   if(!p.retorno)continue;
   const[q,mod,ok]=p.retorno.split(';'),[data,h]=q.split('T'),on={online:' online',presencial:' presencial'}[mod]||'',d=Math.round((Date.parse(data+'T12:00:00Z')-Date.parse(hoje+'T12:00:00Z'))/864e5),fim=Date.parse(`${data}T${h||'21:00'}:00-03:00`);
   const ini=d===0&&h?Math.max(6,Math.min(8,+h.slice(0,2)-2)):8;// consulta cedo: avisa até 2 h antes, nunca antes das 6h
   if(d<0||d>2||hora<ini||hora>20||T>=fim||av.r===`${hoje} ${q};${mod}`)continue;
   const cf=await api(`pac/${pid}/conf`),sim=ok==='ok'||(cf?.s==='ok'&&cf.c===q);if((!sim&&cf?.s==='remarcar'&&cf.c===q)||(d===1&&sim))continue;// pediu para remarcar: quem resolve é o Gabriel. Véspera: só quem não confirmou
   const as=h?', às '+h:'',link=d===0&&mod==='online'&&!!(await api(`pac/${pid}/link`));
-  const m=d===2?{titulo:`Faltam 2 dias para a sua consulta${on}`,texto:`${SEM[new Date(data+'T12:00:00Z').getUTCDay()]}, ${data.slice(8)}/${data.slice(5,7)}${as}. ${sim?'Presença confirmada, te espero!':'Toque para confirmar.'}`}
-    :d===1?{titulo:`Sua consulta${on} é amanhã${as}`,texto:'Posso te esperar? Toque para confirmar.'}
-    :{titulo:`Sua consulta${on} é hoje${as}`,texto:link?'Na hora, abra o app e toque em Entrar no Meet. Até já!':sim?'Até já!':'Toque para confirmar. Até já!'};
+  const m=d===2?{titulo:`Faltam 2 dias para a sua consulta${on}`,texto:`${SEM[new Date(data+'T12:00:00Z').getUTCDay()]}, ${data.slice(8)}/${data.slice(5,7)}${as}. ${sim?'Presença confirmada. Até lá!':'Confirme a sua presença no app.'}`}
+    :d===1?{titulo:`Sua consulta${on} é amanhã${as}`,texto:'Confirme a sua presença no app. Leva um toque.'}
+    :{titulo:`Sua consulta${on} é hoje${as}`,texto:link?'No horário, abra o app e toque em Entrar no Meet.':sim?'Presença confirmada. Até logo!':'Confirme a sua presença no app.'};
   if(await manda({...m,tag:'retorno'},d?12*3600:Math.ceil((fim-T)/1000),'high'))av.r=`${hoje} ${q};${mod}`}
 // avisos do Gabriel
 const tsChave=k=>[...k.slice(0,8)].reduce((n,c)=>n*64+'-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz'.indexOf(c),0);// hora em que o Firebase criou a anotação
