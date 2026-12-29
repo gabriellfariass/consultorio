@@ -507,6 +507,11 @@ table.t tr.tot td{font-weight:800;border-top:1px solid var(--line2)}
 .mc-side .card{padding:14px 16px}
 .mc-kv{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;padding:7px 0;border-bottom:1px solid var(--line)}
 .mc-kv:last-child{border-bottom:0}
+.dd p{font-size:12.5px;line-height:1.5;margin:4px 0 0}
+.dd-n{font-size:15px;margin-top:6px}.dd-n b{font-size:30px;line-height:1;letter-spacing:-.02em}
+.dd-g{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:12px 0 6px}
+.dd-g i{aspect-ratio:1;max-height:22px;width:100%;border-radius:5px;border:1px solid var(--olive)}
+.dd-g .ok{background:var(--olive)}.dd-g .parte{background:linear-gradient(to top,var(--olive) 50%,transparent 50%)}.dd-g .vazio{border:1px dashed var(--muted)}.dd-g .antes{border-color:var(--line);opacity:.5}
 .mc-kv span:first-child{color:var(--muted)}
 .mc-obs{margin:8px 0 0;font-size:12.5px;color:var(--muted);line-height:1.5;white-space:pre-wrap}
 .mc-metas p{margin:8px 0 4px;font-size:13.5px;line-height:1.55;white-space:pre-wrap}
@@ -4103,6 +4108,30 @@ async function appNotas(p) {
   for (const [k, v] of Object.entries(s.val() || {})) { try { out.push({ k, ...(await appDecifrar(c.key, v)) }); } catch { out.push({ k, tx: "(não consegui abrir esta anotação)", tags: [], em: v.em }); } }
   return out.sort((a, b) => String(b.em).localeCompare(String(a.em)));
 }
+/* refeições marcadas pelo paciente: { "2026-12-28": { f: [refeições feitas], n: total do dia } } */
+async function appMarcas(p) {
+  if (!appPodeNuvem()) throw new Error("a nuvem não está ligada neste aparelho");
+  const c = await appCred(p); if (!c) throw new Error("falta celular ou nascimento no cadastro");
+  const v = (await FB.get(appRef(c.pid + "/marcas"))).val();
+  return v ? appDecifrar(c.key, v) : {};
+}
+/* 30 dias antes da consulta. Dia seguido = todas as refeições marcadas; antes da 1ª marcação não conta */
+function diasDieta(m, data) {
+  const feitas = d => new Set(m[d]?.f || []).size, ini = Object.keys(m).filter(feitas).sort()[0];
+  const dias = Array.from({ length: 30 }, (_, i) => addDays(data, i - 30)).map(d => ({ d, q: feitas(d), n: m[d]?.n || 0,
+    st: !ini || d < ini ? "antes" : !feitas(d) ? "vazio" : feitas(d) >= m[d].n ? "ok" : "parte" }));
+  const q = s => dias.filter(x => x.st === s).length;
+  return { dias, ok: q("ok"), parte: q("parte"), vazio: q("vazio"), total: 30 - q("antes") };
+}
+function diasDietaHTML(m, data) {
+  const r = diasDieta(m, data), pl = (n, s) => `${n} ${s}${n === 1 ? "" : "s"}`;
+  if (!r.total) return '<p class="muted">Nenhuma refeição marcada no app nos 30 dias antes desta consulta.</p>';
+  const nome = { ok: "todas as refeições", vazio: "nada marcado", antes: "ainda não marcava" };
+  return `<div class="dd-n"><b>${r.ok}</b> de ${pl(r.total, "dia")}</div><p class="muted">com todas as refeições marcadas</p>
+    <div class="dd-g" role="img" aria-label="${r.ok} completos, ${r.parte} em parte, ${r.vazio} sem marcação">${r.dias.map(x => `<i class="${x.st}" title="${fmtDate(x.d)}: ${nome[x.st] || `${x.q} de ${x.n} refeições`}"></i>`).join("")}</div>
+    <div class="mc-kv"><span>Marcou só uma parte</span><b>${pl(r.parte, "dia")}</b></div><div class="mc-kv"><span>Não marcou nada</span><b>${pl(r.vazio, "dia")}</b></div>
+    ${r.total < 30 ? `<p class="muted">Começou a marcar em ${fmtDate(r.dias.find(x => x.st !== "antes").d)}.</p>` : ""}`;
+}
 async function appRemover(p) { if (p.app?.pid && appPodeNuvem()) await FB.remove(appRef(p.app.pid)); delete p.app; await Store.savePatient(p); }
 
 /* lê o PDF da dieta (Nutrio ou modelo Farias) no próprio aparelho */
@@ -4289,6 +4318,7 @@ function abaConsulta(T, p) {
           <div class="card mc-livre fade"><span class="label">Outras anotações</span><textarea class="mc-ta" id="mcl" rows="2" placeholder="Qualquer coisa fora do roteiro…">${esc(st.texto)}</textarea>
           <span class="muted priv">${icon("lock")} Fica só com você: não vai para o PDF do paciente.</span></div></div>
         <aside class="mc-side">
+          ${r.tipo === "retorno" && p.app?.pid ? `<div class="card fade dd"><span class="label">Dieta nos últimos 30 dias</span><div id="mcDd"><p class="muted">Buscando no app do paciente…</p></div></div>` : ""}
           <div class="card fade"><span class="label">${st.data === hoje() ? "Hoje" : fmtDate(st.data)}</span>
             <div class="mc-kv">${c ? `<span>${TIPOS[c.tipo]?.[0]} · ${hm(c.hora) || "sem horário"}</span><span class="chip">${CONS_ST[c.status][0]}</span>` : '<span class="muted">Sem consulta marcada nesta data</span>'}</div>
             ${ru ? `<div class="mc-kv"><span>Última avaliação</span><b>${fmtDate(ultAval.data)}</b></div><div class="mc-kv"><span>Peso</span><b>${fmt(ru.peso, 1, "kg")}</b></div>${ru.gordura != null ? `<div class="mc-kv"><span>% Gordura</span><b>${fmt(ru.gordura, 1, "%")}</b></div>` : ""}` : '<div class="mc-kv"><span class="muted">Ainda sem avaliação física</span></div>'}
@@ -4297,6 +4327,15 @@ function abaConsulta(T, p) {
           ${nota ? `<button class="btn ghost danger sm mc-del" id="mcx">Apagar este roteiro</button>` : ""}
         </aside></div></div>`;
     ligar();
+  };
+
+  let marcas = null;
+  const verDieta = async () => {
+    if (!$("#mcDd", T)) return;
+    let h; try { h = diasDietaHTML(await (marcas ||= appMarcas(p)), st.data); }
+    catch (e) { marcas = null; h = `<p class="muted">Não consegui buscar: ${esc(e.message || String(e))}.</p><button class="btn ghost sm" id="mcDr">Tentar de novo</button>`; }
+    const box = $("#mcDd", T); if (!box) return;
+    box.innerHTML = h; if ($("#mcDr", T)) $("#mcDr", T).onclick = verDieta;
   };
 
   let timer = null;
@@ -4326,6 +4365,7 @@ function abaConsulta(T, p) {
   };
 
   function ligar() {
+    verDieta();
     T.querySelectorAll(".mc-ta").forEach(ta => { crescer(ta); });
     T.querySelectorAll("[data-ta]").forEach(ta => (ta.oninput = () => {
       const k = ta.dataset.ta; it(k).txt = ta.value; crescer(ta);
