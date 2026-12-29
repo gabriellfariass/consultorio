@@ -520,6 +520,7 @@ table.t tr.tot td{font-weight:800;border-top:1px solid var(--line2)}
 .mc-falta{margin:0 0 14px;padding-left:20px;line-height:1.8;font-size:14px}
 .mc-chk{display:flex;align-items:center;gap:10px;font-size:14px;margin:4px 0 10px;cursor:pointer}.mc-chk input{width:18px;height:18px;accent-color:var(--olive)}
 @media (max-width:1180px){.mc-grid{grid-template-columns:1fr}.mc-side{position:static;order:-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}.mc-del{grid-column:1/-1}}
+@media (min-width:701px) and (max-width:1180px){.dd{grid-column:1/-1}#mcDd{display:grid;grid-template-columns:230px 1fr;column-gap:28px}#mcDd>*{grid-column:1}#mcDd .dd-g{grid-column:2;grid-row:1/span 5;align-self:center;margin:0;grid-template-columns:repeat(15,1fr)}#mcDd .dd-g i{max-height:26px}.mc-side:has(.dd){grid-template-columns:1fr 1fr}}
 @media (hover:none){.mc-ck{width:40px;height:40px}.mc-subs button{padding:8px 14px;font-size:13px}.mc-ta{font-size:16px}}
 @media (max-width:1440px){.view-paciente .tabs{flex-basis:100%;width:max-content;flex-grow:0}.view-paciente .toolbar>div[style]{display:none}}
 @media (max-width:700px){.mc-top{gap:10px;padding:12px 14px}.mc-tt{flex:1 1 calc(100% - 70px)}.mc-top .seg{flex-basis:100%}.mc-top .seg button{flex:1}.mc-date{max-width:none;flex:1;min-width:0}.mc-top .btn{flex:1}.mc-it{padding:12px;gap:10px}}
