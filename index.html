@@ -4127,7 +4127,7 @@ function diasDieta(m, data) {
   const q = s => dias.filter(x => x.st === s).length;
   return { dias, ok: q("ok"), parte: q("parte"), vazio: q("vazio"), total: 30 - q("antes") };
 }
-/* água anotada no app (a = meios litros). Média só dos dias com registro; meta = 40 ml x peso, de 0,5 em 0,5 L, como no app */
+/* água anotada no app (a = meios litros; 250 ml = 0.5). Média só dos dias com registro; meta = 40 ml x peso, de 0,5 em 0,5 L, como no app */
 function aguaApp(m, data, p) {
   const dias = Array.from({ length: 30 }, (_, i) => addDays(data, i - 30)).map(d => ({ d, l: (m[d]?.a || 0) / 2 })), q = dias.filter(x => x.l > 0);
   const ps = sortEvals(p).filter(a => num(a.peso)), a = ps.filter(x => x.data < data).at(-1) || ps.at(-1);
@@ -4138,7 +4138,7 @@ function aguaAppHTML(m, data, p) {
   if (!r.n) return '<div class="dd-s"><b>Água</b><p class="muted">Sem registro no app nos 30 dias antes desta consulta.</p></div>';
   const topo = Math.max(r.meta || 0, ...r.dias.map(x => x.l)) * 1.08, txt = `Média de ${L(r.media)} por dia${r.meta ? `, meta de ${L(r.meta)}` : ""}`;
   return `<div class="dd-s"><div class="dd-n"><b>${L(r.media)}</b> de água por dia</div><p class="muted">${r.meta ? `meta de ${L(r.meta)} · ` : ""}média de ${r.n} ${r.n === 1 ? "dia" : "dias"} com registro</p>
-    <div class="dd-a" role="img" aria-label="${txt}">${r.dias.map(x => `<i style="height:${100 * x.l / topo}%" title="${fmtDate(x.d)}: ${x.l ? L(x.l) : "sem registro"}"></i>`).join("")}${r.meta ? `<u style="bottom:${100 * r.meta / topo}%"></u>` : ""}</div>
+    <div class="dd-a" role="img" aria-label="${txt}">${r.dias.map(x => `<i style="height:${100 * x.l / topo}%" title="${fmtDate(x.d)}: ${x.l ? x.l.toLocaleString("pt-BR") + " L" : "sem registro"}"></i>`).join("")}${r.meta ? `<u style="bottom:${100 * r.meta / topo}%"></u>` : ""}</div>
     <p class="muted">Cada barra é um dia${r.meta ? " e a linha tracejada é a meta" : ""}. Espaço vazio é dia sem registro.</p></div>`;
 }
 function diasDietaHTML(m, data) {

@@ -305,7 +305,7 @@ nav button.on svg{stroke:var(--ac)}
   <div class="sem" id="sem" role="group" aria-label="Escolher o dia"></div>
   <div class="dia" id="progresso"></div>
   <div class="tl" id="tl"></div>
-  <div class="card" id="agua" hidden><div class="sp"><div class="row"><b class="sp">Água</b><span class="small" id="aQ" role="status"></span></div><div class="bar"><i></i></div></div><button id="aMenos" aria-label="Tirar meio litro" onclick="beber(-1)">−</button><button aria-label="Somar meio litro" onclick="beber(1)">+</button></div>
+  <div class="card" id="agua" hidden><div class="sp"><div class="row"><b class="sp">Água</b><span class="small" id="aQ" role="status"></span></div><div class="bar"><i></i></div></div><button id="aMenos" aria-label="Tirar 250 ml" onclick="beber(-.5)">−</button><button aria-label="Somar 250 ml" onclick="beber(.5)">+</button></div>
   <div id="cRetorno"></div>
   <div class="card" id="cRecado" style="display:none"></div>
 </section>
@@ -361,7 +361,7 @@ nav button.on svg{stroke:var(--ac)}
     <div style="height:1px;background:var(--ln);margin:8px 0"></div>
     <button class="row" style="width:100%;background:none;border:0;min-height:48px;text-align:left" role="switch" id="bCtrl" onclick="toggleCtrl()"><div class="sp"><div style="font-weight:700">Controle de água</div><div class="muted" id="stCtrl"></div></div><span class="sw" id="swCtrl"></span></button>
     <div style="height:1px;background:var(--ln);margin:8px 0"></div>
-    <button class="row" style="width:100%;background:none;border:0;min-height:48px;text-align:left" onclick="toggleAgua()"><div class="sp"><div style="font-weight:700">Lembrete de água</div><div class="muted">De 2 em 2 horas, das 8h às 20h</div></div><span class="sw" id="swAgua"></span></button>
+    <button class="row" style="width:100%;background:none;border:0;min-height:48px;text-align:left" onclick="avisosAgua()"><div class="sp"><div style="font-weight:700">Lembrete de água</div><div class="muted" id="stAgua"></div></div><span class="muted" style="font-size:22px">›</span></button>
     <div style="height:1px;background:var(--ln);margin:8px 0"></div>
     <button class="row" style="width:100%;background:none;border:0;min-height:48px;text-align:left" onclick="ativarAvisos()"><div class="sp"><div style="font-weight:700">Notificações</div><div class="muted" id="stNotif">Água e aviso do retorno</div></div><span class="muted" style="font-size:22px">›</span></button>
   </div>
@@ -499,23 +499,23 @@ function dataBR(iso){const[a,m,d]=iso.slice(0,10).split('-');return d+'/'+m+'/'+
 /* ---------- render ---------- */
 function render(){if(!DADOS)return;homeR();dietaR();evolR();comprasR();notasR();guiaR();
   $('#ver').textContent='gf. nutri · atualizado em '+(DADOS.atualizado?dataBR(DADOS.atualizado):'—');
-  $('#swAgua').classList.toggle('on',NO?.agua!==false);statusNotif()}
+  $('#stAgua').textContent=cadaAgua()?`De ${cadaAgua()} em ${cadaAgua()} horas, das 8h às 20h`:'Desligado';statusNotif()}
 
 function feitas(d){try{return JSON.parse(localStorage.getItem('gfp-f-'+hojeISO(d))||'[]')}catch(e){return []}}
 const leL=(k,v)=>{try{return JSON.parse(localStorage.getItem(k))??v}catch(e){return v}};
-/* água: opcional, desligada até o paciente ligar. Meta = 40 ml x último peso publicado, de 0,5 em 0,5 L; sem peso, sem meta */
+/* água: ligada por padrão, o paciente desliga em Ajustes. Meta = 40 ml x último peso publicado, de 0,5 em 0,5 L; sem peso, sem meta */
 function metaAgua(){const kg=(DADOS.evol?.peso||[]).filter(v=>v>0).at(-1);return kg?Math.round(kg*.04*2)/2:0}
-function aguaR(){const m=metaAgua(),on=!!m&&leL('gfp-agua',false)===true,q=+leL('gfp-l-'+hojeISO(diaSel()),0)||0;
+function aguaR(){const m=metaAgua(),on=!!m&&leL('gfp-agua',true)!==false,q=+leL('gfp-l-'+hojeISO(diaSel()),0)||0;
   $('#agua').hidden=!on;$('#swCtrl').classList.toggle('on',on);$('#bCtrl').setAttribute('aria-checked',on);$('#stCtrl').textContent=m?'Sua meta: '+br(m)+' L por dia':'Disponível depois da sua avaliação com peso';
-  $('#aQ').textContent=br(q/2)+' de '+br(m)+' L';$('#agua .bar i').style.width=(m?Math.min(100,50*q/m):0)+'%';$('#aMenos').disabled=!q}
+  $('#aQ').textContent=(q/2).toLocaleString('pt-BR')+' de '+br(m)+' L';$('#agua .bar i').style.width=(m?Math.min(100,50*q/m):0)+'%';$('#aMenos').disabled=!q}
 function beber(x){const k='gfp-l-'+hojeISO(diaSel()),q=Math.max(0,Math.min(20,(+leL(k,0)||0)+x));localStorage.setItem(k,q);agendaEnvio(hojeISO(diaSel()));aguaR();if(x>0&&q===metaAgua()*2)toast('Meta de água completa!')}
-function toggleCtrl(){if(!metaAgua())return toast('A meta aparece depois da sua avaliação com peso');const v=leL('gfp-agua',false)!==true;localStorage.setItem('gfp-agua',v);aguaR();toast(v?'Controle de água no seu Início':'Controle de água desligado')}
+function toggleCtrl(){if(!metaAgua())return toast('A meta aparece depois da sua avaliação com peso');const v=leL('gfp-agua',true)===false;localStorage.setItem('gfp-agua',v);aguaR();toast(v?'Controle de água no seu Início':'Controle de água desligado')}
 /* trocas escolhidas valem só hoje; guarda o texto, então some sozinha se a dieta mudar */
 const trocasH=()=>leL('gfp-t-'+hojeISO(),{});
 const trocado=(ri,oi,ii)=>{const t=trocasH()[ri+'.'+oi+'.'+ii],it=DADOS.dieta.refs[ri]?.ops[oi]?.itens[ii];return t&&it?.s?.includes(t)?t:null};
 function trocar(ri,oi,ii,k){const t=trocasH(),c=ri+'.'+oi+'.'+ii;if(k<0)delete t[c];else t[c]=DADOS.dieta.refs[ri].ops[oi].itens[ii].s[k];localStorage.setItem('gfp-t-'+hojeISO(),JSON.stringify(t));dietaR();homeR();
   $$('#fc .sub').forEach((b,j)=>b.setAttribute('aria-checked',j===k+1));toast(k<0?'Voltou ao original':'Troca valendo para hoje');setTimeout(fecha,320)}
-/* marcações na nuvem, cifradas: pac/<pid>/marcas = {dia:{f:refeições feitas,n:total do dia,a:meios litros de água, se anotou}}. gfp-sujo = dias ainda não enviados
+/* marcações na nuvem, cifradas: pac/<pid>/marcas = {dia:{f:refeições feitas,n:total do dia,a:água em meios litros, se anotou; 250 ml = 0.5}}. gfp-sujo = dias ainda não enviados
    shortcut: dois celulares marcando no mesmo segundo, vale o último; separar um nó por dia se isso acontecer */
 let ENVIO=null,ENVIANDO=false;
 const abreMarcas=async b=>{try{return b?await decifra(S.key,b):{}}catch(e){return {}}};
@@ -686,7 +686,7 @@ function abrirGuia(p){const g=$('#guia');g.classList.add('on');const IOS=GIOS;
     <div class="card" style="margin-top:10px">${pas.map((x,i)=>`<div class="passo" style="${i?'':'border-top:0'}"><span class="nn">${i+1}</span><div><b>${x[0]}</b><span>${x[1]}</span></div></div>`).join('')}</div>
     ${PROMPT&&!IOS?'<button class="btn" onclick="instalar()" style="margin-bottom:10px">Instalar agora</button>':''}
     ${INSTALADO()?'<div class="nota" style="margin-bottom:10px">✓ O app já está instalado neste celular.</div>':''}`,
-   `<div class="gf" style="font-size:48px">gf<b>.</b></div><h1 class="h" style="font-size:28px;margin:22px 0 10px">lembretes<br>no celular</h1><p class="small" style="font-size:16px">Eu te aviso para beber água de 2 em 2 horas, das 8h às 20h, e quando faltar 7 e 2 dias para o seu retorno.</p>
+   `<div class="gf" style="font-size:48px">gf<b>.</b></div><h1 class="h" style="font-size:28px;margin:22px 0 10px">lembretes<br>no celular</h1><p class="small" style="font-size:16px">Eu te aviso para beber água no intervalo que você escolher em Ajustes, das 8h às 20h, e quando faltar 7 e 2 dias para o seu retorno.</p>
     ${IOS&&!INSTALADO()?'<div class="nota">No iPhone, os lembretes só funcionam depois de instalar o app na tela inicial (passo anterior). Depois, abra pelo ícone e ative aqui em Ajustes › Notificações.</div>':''}
     <div style="display:grid;gap:10px;margin-top:18px"><button class="btn" onclick="ativarAvisos()">Ativar lembretes</button></div>`];
   g.innerHTML=telasG[p]+`<div class="dots">${telasG.map((_,i)=>`<i class="${i===p?'on':''}"></i>`).join('')}</div><div style="display:grid;gap:10px">${p<telasG.length-1?`<button class="btn sec" onclick="abrirGuia(${p+1})">Próximo</button>`:''}<button class="btn sec" onclick="fechaGuia()">${p<telasG.length-1?'Pular':'Começar'}</button></div>`;g.scrollTop=0}
@@ -708,7 +708,10 @@ async function ativarAvisos(){if(!S)return;
     const r=await fetch(url('pac/'+S.pid+'/push/'+k),{method:'PUT',body:JSON.stringify({endpoint:j.endpoint,keys:j.keys,em:{'.sv':'timestamp'}})});
     if(r.ok){localStorage.setItem('gfp-push',k);toast('Lembretes ativados ✓');if($('#guia').classList.contains('on'))fechaGuia()}else toast('Não deu para ativar agora')}
   catch(e){toast('Não deu para ativar agora')}statusNotif()}
-async function toggleAgua(){if(!S)return;const v=!(NO?.agua!==false);try{const r=await fetch(url('pac/'+S.pid+'/agua'),{method:'PUT',body:JSON.stringify(v)});if(r.ok){NO.agua=v;$('#swAgua').classList.toggle('on',v);toast(v?'Lembrete de água ligado':'Lembrete de água desligado')}}catch(e){toast('Sem conexão')}}
+/* pac/<pid>/agua: false = sem aviso; true ou vazio = 2 em 2 h (como sempre foi); 3 ou 4 = horas */
+const cadaAgua=()=>NO?.agua===false?0:+NO?.agua>1?+NO.agua:2;
+function avisosAgua(){abre(`<h2 class="h" style="font-size:21px;margin:5px 0 3px">lembrete de água</h2><div class="small" style="margin-bottom:8px">Das 8h às 20h. Alguns avisos podem atrasar.</div><div role="radiogroup" aria-label="Intervalo do lembrete">${[2,3,4,0].map(v=>`<button class="sub" role="radio" aria-checked="${v===cadaAgua()}" onclick="mudaAviso(${v})"><span class="bx"></span><span>${v?`De ${v} em ${v} horas`:'Não quero receber'}</span></button>`).join('')}</div><button class="btn sec" style="margin-top:14px" onclick="fecha()">Fechar</button>`)}
+async function mudaAviso(v){if(!S)return;const n=v===2?true:v||false;try{const r=await fetch(url('pac/'+S.pid+'/agua'),{method:'PUT',body:JSON.stringify(n)});if(!r.ok)throw 0;NO.agua=n;render();fecha();toast(v?`Lembrete de ${v} em ${v} horas`:'Lembrete de água desligado')}catch(e){toast('Não deu para salvar. Confira a internet.')}}
 
 /* ---------- início ---------- */
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
