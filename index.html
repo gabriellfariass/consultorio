@@ -1769,6 +1769,7 @@ function patientForm(p = null) {
       if (e) return ($("#err", m).textContent = e);
       if (idade != null && idade < 10 && !avisouIdade) { avisouIdade = true; return ($("#err", m).textContent = `Com essa data a idade fica ${idade} ano(s). Confira o ano. Se estiver certo, clique em Salvar de novo.`); }
       const data = p || { id: await Store.nextId(), criadoEm: new Date().toISOString(), avaliacoes: [] };
+      if (p?.app?.pid && (p.telefone !== $("#tel", m).value.trim() || p.nascimento !== nasc)) p.app.antes ||= { telefone: p.telefone, nascimento: p.nascimento }; // login antigo, para levar o histórico ao publicar
       Object.assign(data, { nome, nascimento: nasc, sexo, telefone: $("#tel", m).value.trim(), obs: $("#obs", m).value.trim() });
       if ($("#semMsg", m).checked) data.semMsg = true; else delete data.semMsg;
       await Store.savePatient(data);
@@ -3095,7 +3096,7 @@ function abaPlano(T, p) {
       </div>
       <div class="field"><span class="label">Observações do plano</span><input id="po" value="${esc(pl.obs)}"></div>
       <div class="actions" style="justify-content:flex-start"><button class="btn accent" id="ps">${p.plano ? "Salvar alterações" : "Cadastrar plano"}</button>
-        ${i?.vence ? `<button class="btn ghost" id="pr">Renovar (novo ciclo a partir de ${i.vence < hoje() ? "hoje" : fmtDate(i.vence)})</button>` : ""}</div></div>
+        ${i?.vence ? `<button class="btn ghost" id="pr" style="white-space:normal;max-width:100%">Renovar (novo ciclo a partir de ${i.vence < hoje() ? "hoje" : fmtDate(i.vence)})</button>` : ""}</div></div>
     <div class="card"><h3>Situação</h3>
       ${i ? `<div style="margin-bottom:12px">${chipPlano(p)}${chipModalidade(p)}</div>
         ${i.vence ? `<div class="mini" style="margin-bottom:10px"><span class="label">Vencimento</span><b style="font-size:22px">${fmtDate(i.vence)}</b><small class="muted">${i.dias >= 0 ? `faltam ${i.dias} dias` : `venceu há ${-i.dias} dias`}${(pl.congelamentos || []).length ? " · já inclui os dias congelados" : ""}</small></div><div class="pbar" style="margin-bottom:16px"><span style="width:${i.progresso * 100}%"></span></div>` : ""}
@@ -3114,7 +3115,7 @@ function abaPlano(T, p) {
     const ini = i.vence < hoje() ? hoje() : i.vence;
     if (!confirm(`Renovar o plano ${i.nome.toLowerCase()}? O novo ciclo começa em ${fmtDate(ini)}.`)) return;
     (p.planosAnteriores ||= []).push({ tipo: pl.tipo, inicio: pl.inicio, vence: i.vence, valor: pl.valor });
-    p.plano = { ...pl, inicio: ini, status: "ativo", congelamentos: [] }; salvar("Plano renovado.");
+    p.plano = { ...pl, inicio: ini, status: "ativo", congelamentos: [] }; salvar("Plano renovado.").then(() => pl.status !== "ativo" && appAcesso(p));
   };
   T.querySelectorAll("#pst button").forEach(b => (b.onclick = () => {
     const novo = b.dataset.st; if (!p.plano || novo === pl.status) return;
@@ -3973,7 +3974,7 @@ if(typeof module!=='undefined')module.exports={lerNutrio,lerFarias,lerDieta};
    Nada do paciente sai aberto: o box vai cifrado (AES-GCM).
    ============================================================ */
 const APP_URL = "https://gabriellfariass.github.io/consultorio/paciente/";
-const appTel = t => { let d = String(t || "").replace(/\D/g, ""); if (d.length > 11 && d.startsWith("55")) d = d.slice(2); return d; };
+const appTel = t => { let d = String(t || "").replace(/\D/g, "").replace(/^0+/, ""); if (d.length > 11 && d.startsWith("55")) d = d.slice(2); return d; };
 const appNasc = iso => iso ? iso.slice(8, 10) + iso.slice(5, 7) + iso.slice(0, 4) : "";
 const _hex = async s => [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s)))].map(b => b.toString(16).padStart(2, "0")).join("");
 async function appCred(p) {
@@ -4076,7 +4077,7 @@ function appDados(p) {
   return {
     nome: p.nome, atualizado: hoje(), whats: (State.config?.meuWhats || "5527999364196").replace(/\D/g, ""),
     ...(a.recado ? { recado: { texto: a.recado, data: a.recadoEm || hoje() } } : {}),
-    ...(px ? { retorno: `${px.data}T${px.hora || "00:00"}` } : {}),
+    ...(px ? { retorno: px.data + (px.hora ? "T" + px.hora : "") } : {}),
     ...(a.dieta ? { dieta: { atualizada: a.dieta.em, refs: a.dieta.refs } } : {}),
     guia: (() => { const S = secoesDe(p), g = {};
       if (S.includes("doces")) g.doces = docesDaDieta(a.dieta?.refs, G.doces);
@@ -4087,27 +4088,55 @@ function appDados(p) {
     ...(evs.length ? { evol: { datas: evs.map(e => e.data.slice(8, 10) + "/" + e.data.slice(5, 7) + "/" + e.data.slice(0, 4)), peso: evs.map(e => r1(e.peso)), gord: evs.map(e => r1(e.gordura)), magra: evs.map(e => r1(e.massaMagra)), cint: evs.map(e => r1(e.cintura)) } } : {}),
   };
 }
+/* chave do login que está publicado (o cadastro pode ter mudado depois) */
+async function appCredPub(p) {
+  for (const q of [p, p.app?.antes]) { const c = q && await appCred(q); if (c && c.pid === p.app?.pid) return c; }
+  return null;
+}
+const appSemNet = () => !appPodeNuvem() || !Nuvem.online;
+/* mudou celular/nascimento: leva anotações, refeições marcadas, água e notificações para o login novo */
+async function appMudarLogin(velho, c0, c) {
+  const n = (await FB.get(appRef(velho))).val() || {}, troca = async v => appCifrar(c.key, await appDecifrar(c0.key, v)), por = (s, v) => FB.set(appRef(c.pid + "/" + s), v);
+  if (n.agua != null) await por("agua", n.agua);
+  if (n.push) await por("push", n.push);
+  if (!c0) return;
+  if (n.marcas) await por("marcas", await troca(n.marcas));
+  for (const [k, v] of Object.entries(n.notas || {})) await por("notas/" + k, { ...await troca(v), em: { ".sv": "timestamp" } });
+}
 async function appPublicar(p) {
   if (!appPodeNuvem()) throw new Error("Ligue a nuvem neste aparelho (Sincronização) para publicar.");
+  if (appSemNet()) throw new Error("Sem internet. Tente publicar de novo quando conectar.");
   const c = await appCred(p); if (!c) throw new Error("Cadastro sem celular ou data de nascimento: são o login do paciente.");
   const a = p.app ||= {};
-  if (a.pid && a.pid !== c.pid) await FB.remove(appRef(a.pid)); // mudou celular/nascimento: tira o acesso antigo
+  const velho = a.pid && a.pid !== c.pid ? a.pid : null;
+  if (velho) await appMudarLogin(velho, await appCredPub(p), c);
   const d = appDados(p);
   await FB.set(appRef(c.pid + "/box"), await appCifrar(c.key, d));
   await FB.set(appRef(c.pid + "/retorno"), d.retorno ? d.retorno.slice(0, 10) : null);
   await FB.set(appRef(c.pid + "/ativo"), appAtivo(p));
-  a.pid = c.pid; a.publicadoEm = new Date().toISOString(); a.ativo = appAtivo(p);
+  if (velho) await FB.remove(appRef(velho)); // tira o acesso antigo
+  delete a.antes; a.pid = c.pid; a.publicadoEm = new Date().toISOString(); a.ativo = appAtivo(p);
   await Store.savePatient(p);
 }
 /* congelar/suspender o plano tira o acesso na hora; reativar devolve */
 async function appAcesso(p) {
-  if (!p.app?.pid || !appPodeNuvem()) return;
+  if (!p.app?.pid) return;
+  if (appSemNet()) return toast("Sem conexão com a nuvem: o acesso ao app muda sozinho quando ela voltar.");
   const v = appAtivo(p);
   try { await FB.set(appRef(p.app.pid + "/ativo"), v); p.app.ativo = v; await Store.savePatient(p); toast(v ? "Acesso ao app liberado." : "Acesso ao app bloqueado."); if (State.view === "paciente" && (State.param?.id || State.param) === p.id) renderShell(); }
   catch (e) { toast("Não consegui mudar o acesso ao app: " + (e.message || e)); }
 }
+/* o que ficou para trás sem internet: congelar, liberar e excluir. Roda sempre que a nuvem confere */
+async function appPendencias() {
+  if (appSemNet()) return;
+  for (const p of State.patients) if (p.app?.pid && p.app.ativo !== appAtivo(p)) await appAcesso(p);
+  const t = State.config?.appTirar; if (!t?.length) return;
+  for (const pid of t) await FB.remove(appRef(pid));
+  delete State.config.appTirar; await Store.saveConfig(State.config);
+}
 async function appNotas(p) {
-  const c = await appCred(p); if (!c || !p.app?.pid) return [];
+  if (!p.app?.pid) return [];
+  const c = await appCredPub(p); if (!c) throw new Error("o cadastro mudou, clique em Atualizar no app");
   const s = await FB.get(appRef(c.pid + "/notas")), out = [];
   for (const [k, v] of Object.entries(s.val() || {})) { try { out.push({ k, ...(await appDecifrar(c.key, v)) }); } catch { out.push({ k, tx: "(não consegui abrir esta anotação)", tags: [], em: v.em }); } }
   return out.sort((a, b) => String(b.em).localeCompare(String(a.em)));
@@ -4115,7 +4144,7 @@ async function appNotas(p) {
 /* refeições marcadas pelo paciente: { "2026-12-28": { f: [refeições feitas], n: total do dia } } */
 async function appMarcas(p) {
   if (!appPodeNuvem()) throw new Error("a nuvem não está ligada neste aparelho");
-  const c = await appCred(p); if (!c) throw new Error("falta celular ou nascimento no cadastro");
+  const c = await appCredPub(p); if (!c) throw new Error("o cadastro mudou, clique em Atualizar no app na aba Plano");
   const v = (await FB.get(appRef(c.pid + "/marcas"))).val();
   return v ? appDecifrar(c.key, v) : {};
 }
@@ -4150,7 +4179,11 @@ function diasDietaHTML(m, data) {
     <div class="mc-kv"><span>Marcou só uma parte</span><b>${pl(r.parte, "dia")}</b></div><div class="mc-kv"><span>Não marcou nada</span><b>${pl(r.vazio, "dia")}</b></div>
     ${r.total < 30 ? `<p class="muted">Começou a marcar em ${fmtDate(r.dias.find(x => x.st !== "antes").d)}.</p>` : ""}`;
 }
-async function appRemover(p) { if (p.app?.pid && appPodeNuvem()) await FB.remove(appRef(p.app.pid)); delete p.app; await Store.savePatient(p); }
+async function appRemover(p) {
+  const pid = p.app?.pid;
+  if (pid) { if (appSemNet()) { (State.config.appTirar ||= []).push(pid); await Store.saveConfig(State.config); } else await FB.remove(appRef(pid)); }
+  delete p.app; await Store.savePatient(p);
+}
 
 /* lê o PDF da dieta (Nutrio ou modelo Farias) no próprio aparelho */
 async function lerPdfNutrio(file) {
@@ -4225,7 +4258,7 @@ function ligarCartaoApp(T, p) {
   };
   const ler = $("#apLer", C_); if (ler) ler.onclick = async () => {
     const L = $("#apNl", C_); L.textContent = "Buscando…";
-    try { const ns = await appNotas(p); L.innerHTML = ns.length ? ns.map(n => `<div class="ap-nota"><small class="muted">${n.em ? fmtDate(String(n.em).slice(0, 10)) : ""}${(n.tags || []).length ? " · " + n.tags.map(esc).join(", ") : ""}</small><p>${esc(n.tx || "")}</p></div>`).join("") : "Nenhuma anotação enviada ainda."; }
+    try { const ns = await appNotas(p); L.innerHTML = ns.length ? ns.map(n => `<div class="ap-nota"><small class="muted">${n.em ? fmtDate(isoLocal(new Date(n.em))) : ""}${(n.tags || []).length ? " · " + n.tags.map(esc).join(", ") : ""}</small><p style="overflow-wrap:anywhere">${esc(n.tx || "")}</p></div>`).join("") : "Nenhuma anotação enviada ainda."; }
     catch (er) { L.textContent = "Não consegui buscar: " + (er.message || er); }
   };
 }
@@ -4611,7 +4644,7 @@ const Nuvem = {
 
   /* algo mudou aqui: em instantes confere o que precisa subir */
   marcar() { if (this.on) this.agendarConferir(600); else atualizarSelo(); },
-  agendarConferir(ms) { clearTimeout(this._tConf); this._tConf = setTimeout(() => this.conferir(), ms); },
+  agendarConferir(ms) { clearTimeout(this._tConf); this._tConf = setTimeout(() => this.conferir().then(appPendencias).catch(e => console.warn("nuvem", e)), ms); },
   async conferir() {
     if (!this.on || !Store.master) return;
     await this._proc;

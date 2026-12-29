@@ -162,7 +162,7 @@ button{cursor:pointer}
 .sem button{flex:1;min-width:0;min-height:46px;text-align:center;padding:5px 0 7px;border:0;background:none;border-radius:12px;color:var(--tx3)}
 .sem button.on{background:var(--card)}
 .sem button:not(.on) .d2{color:var(--tx3)}
-.anB{flex:none;padding:0;border:0;background:none;color:inherit;display:grid}
+.anB[hidden],.tl:empty{display:none!important}.anB{flex:none;padding:0;border:0;background:none;color:inherit;display:grid}
 .tlr .vz{width:19px;height:19px;border:2px solid var(--tx3);border-radius:50%}
 .sem .d1{font:500 9.5px 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.04em}
 .sem .d2{font:800 16px Archivo,sans-serif;margin-top:2px;color:var(--tx)}
@@ -337,7 +337,7 @@ nav button.on svg{stroke:var(--ac)}
   <div class="card">
     <span class="m" style="display:block;margin-bottom:10px">sobre o quê?</span>
     <div style="display:flex;flex-wrap:wrap;gap:8px" id="tags"></div>
-    <textarea id="txNota" rows="5" placeholder="Ex.: senti muita fome à noite na quarta e quinta." style="margin-top:12px;min-height:130px;font-size:16px" aria-label="Texto da anotação"></textarea>
+    <textarea id="txNota" rows="5" maxlength="4000" placeholder="Ex.: senti muita fome à noite na quarta e quinta." style="margin-top:12px;min-height:130px;font-size:16px" aria-label="Texto da anotação"></textarea>
     <button class="btn" style="margin-top:12px" id="bNota" onclick="enviarNota()">Enviar para o Gabriel</button>
     <p class="muted" style="margin-top:10px">Ele lê antes do seu retorno. Para algo urgente, use o WhatsApp.</p>
   </div>
@@ -400,7 +400,7 @@ const ck='<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>';
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
 
 /* ---------- cripto (igual na Central) ---------- */
-function normTel(t){let d=String(t).replace(/\D/g,'');if(d.length>11&&d.startsWith('55'))d=d.slice(2);return d}
+function normTel(t){let d=String(t).replace(/\D/g,'').replace(/^0+/,'');if(d.length>11&&d.startsWith('55'))d=d.slice(2);return d}
 function normNasc(s){const d=String(s).replace(/\D/g,'');if(d.length!==8)return null;const dd=+d.slice(0,2),mm=+d.slice(2,4),aa=+d.slice(4);if(dd<1||dd>31||mm<1||mm>12||aa<1900||aa>2100)return null;return d}
 async function hex(s){const b=await crypto.subtle.digest('SHA-256',enc.encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 async function credenciais(tel,nasc){const pid=(await hex('gfp|'+tel+'|'+nasc)).slice(0,40);
@@ -428,7 +428,7 @@ function ouvir(){if(ES)ES.close();if(!window.EventSource)return;ES=new EventSour
   ES.onerror=async()=>{if(ES&&ES.readyState===2){try{const r=await lerNo(S.pid);if(r.negado)bloquear()}catch(e){}}}}
 async function bloquear(){if(ES){ES.close();ES=null}const z=DADOS?.whats||CFG.whats;S=null;DADOS=null;NO=null;localStorage.removeItem('gfp-cache');localStorage.removeItem('gfp-notas');await sClear();
   $('#nav').classList.remove('on');$('#zapP').href='https://wa.me/'+(z||'');telas('pausado')}
-async function sair(){if(ES){ES.close();ES=null}S=null;DADOS=null;localStorage.removeItem('gfp-cache');await sClear();$('#nav').classList.remove('on');telas('entrada')}
+async function sair(){const k=localStorage.getItem('gfp-push');if(S&&k){fetch(url('pac/'+S.pid+'/push/'+k),{method:'DELETE'}).catch(()=>{});localStorage.removeItem('gfp-push')}if(ES){ES.close();ES=null}S=null;DADOS=null;localStorage.removeItem('gfp-cache');await sClear();$('#nav').classList.remove('on');telas('entrada')}
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&S){DIA='';try{const r=await lerNo(S.pid);if(r.negado)return bloquear();await aplicarNo(r.no)}catch(e){}}});
 
 /* ---------- entrada ---------- */
@@ -521,7 +521,7 @@ let ENVIO=null,ENVIANDO=false;
 const abreMarcas=async b=>{try{return b?await decifra(S.key,b):{}}catch(e){return {}}};
 function sujos(){let s=leL('gfp-sujo',null);if(!s){s=[...Array(30)].map((_,i)=>diaMenos(i)).filter(d=>feitas(d).length).map(d=>hojeISO(d));localStorage.setItem('gfp-sujo',JSON.stringify(s))}return s}
 async function receberMarcas(){const dono=localStorage.getItem('gfp-dono');
-  if(dono&&dono!==S.pid)Object.keys(localStorage).filter(k=>/^gfp-(f-|t-|a-|l-|agua|sujo|compras)/.test(k)).forEach(k=>localStorage.removeItem(k));
+  if(dono&&dono!==S.pid)Object.keys(localStorage).filter(k=>/^gfp-(f-|t-|a-|l-|agua|sujo|compras|push)/.test(k)).forEach(k=>localStorage.removeItem(k));
   localStorage.setItem('gfp-dono',S.pid);
   const m=await abreMarcas(NO.marcas),s=sujos();for(const d in m)if(!s.includes(d)){localStorage.setItem('gfp-f-'+d,JSON.stringify(m[d].f));m[d].a?localStorage.setItem('gfp-l-'+d,m[d].a):localStorage.removeItem('gfp-l-'+d)}}
 function agendaEnvio(d){localStorage.setItem('gfp-sujo',JSON.stringify([...new Set([...sujos(),d])]));clearTimeout(ENVIO);ENVIO=setTimeout(enviarMarcas,800)}
@@ -563,7 +563,7 @@ function homeR(novo=-1){const nome=(DADOS.nome||'').split(' ')[0],hr=new Date().
   $('#sem').innerHTML=[...Array(7)].map((_,i)=>{const a=6-i,x=diaMenos(a),q=feitas(x).filter(z=>z<n).length,on=hojeISO(x)===hojeISO(diaSel());return `<button class="${on?'on':''}" aria-pressed="${on}" aria-label="${a?nomeDia(x):'hoje'}, ${q} de ${n} refeições" onclick="verDia(${a})"><div class="d1">${a?DS[x.getDay()]:'hoje'}</div><div class="d2">${x.getDate()}</div><span class="bp"><i style="width:${n?100*q/n:0}%"></i></span></button>`}).join('');
   const sg=seguidos();
   const ag=DIA?-1:refAtual(),px=refs[ag],vao=n>1?16:0,arco=i=>{const a=(i*360/n+vao/2-90)*Math.PI/180,b=((i+1)*360/n-vao/2-90-(n>1?0:.1))*Math.PI/180,P=t=>(48+41*Math.cos(t)).toFixed(1)+','+(48+41*Math.sin(t)).toFixed(1);return `<path pathLength="1" class="${f.includes(i)?'f':''} ${i===novo?'novo':''}" d="M${P(a)} A41,41 0 ${n<2?1:0} 1 ${P(b)}"/>`};
-  $('#progresso').innerHTML=`<div class="sp"><span class="m">${k===n&&n?'dia completo':px?esc(px.hora)+' · '+falta(px.hora):DIA?'dia passado':'hoje'}</span><div class="h" style="font-size:25px;margin:4px 0 3px">${DIA?nomeDia(diaSel()):k===n&&n?'mandou bem!':px?esc(px.nome):'seu dia'}</div><div style="font-size:13px;color:var(--limaSub)">${DIA&&!k&&n?'Toque nas refeições que você fez':sg>1&&!DIA?sg+' dias seguidos':k+' de '+n+' refeições feitas'}</div></div><button class="anB" aria-label="Ver as últimas 4 semanas" onclick="ritmo()"><svg class="anel" viewBox="0 0 96 96" aria-hidden="true">${refs.map((_,i)=>arco(i)).join('')}<text x="48" y="53" text-anchor="middle">${k}</text><text x="48" y="68" text-anchor="middle">de ${n}</text></svg></button>${DIA?`<div class="acoes" style="grid-template-columns:1fr"><button class="btn v2" onclick="verDia(0)">Voltar para hoje</button></div>`:''}${px?`<div class="acoes"><button class="btn v2" onclick="abrirRef(${ag})">Ver refeição</button><button class="btn" onclick="marcar(${ag})">Feita</button></div>`:''}`;
+  $('#progresso').innerHTML=`<div class="sp"><span class="m">${k===n&&n?'dia completo':px?esc(px.hora)+' · '+falta(px.hora):DIA?'dia passado':'hoje'}</span><div class="h" style="font-size:25px;margin:4px 0 3px">${DIA?nomeDia(diaSel()):k===n&&n?'mandou bem!':px?esc(px.nome):'seu dia'}</div><div style="font-size:13px;color:var(--limaSub)">${DIA&&!k&&n?'Toque nas refeições que você fez':!n?'Sua dieta ainda não foi publicada':sg>1&&!DIA?sg+' dias seguidos':k+' de '+n+' refeições feitas'}</div></div><button class="anB" ${n?'':'hidden'} aria-label="Ver as últimas 4 semanas" onclick="ritmo()"><svg class="anel" viewBox="0 0 96 96" aria-hidden="true">${refs.map((_,i)=>arco(i)).join('')}<text x="48" y="53" text-anchor="middle">${k}</text><text x="48" y="68" text-anchor="middle">de ${n}</text></svg></button>${DIA?`<div class="acoes" style="grid-template-columns:1fr"><button class="btn v2" onclick="verDia(0)">Voltar para hoje</button></div>`:''}${px?`<div class="acoes"><button class="btn v2" onclick="abrirRef(${ag})">Ver refeição</button><button class="btn" onclick="marcar(${ag})">Feita</button></div>`:''}`;
   $('#tl').innerHTML=refs.map((r,i)=>{const fe=f.includes(i);return `<button class="tlr ${fe?'feita':i===ag?'agora':''}" onclick="${fe||DIA?`marcar(${i},DIA)`:`abrirRef(${i})`}" aria-label="${esc(r.hora)}, ${esc(r.nome)}${fe?' (feita, toque para desmarcar)':DIA?' (toque para marcar)':''}"><span class="hr">${esc(r.hora)}</span><span class="sp">${esc(r.nome)}</span>${fe?ck:DIA?'<span class="vz"></span>':'<span class="muted" style="font-size:19px">›</span>'}</button>`}).join('');
   aguaR();
   // retorno
@@ -619,7 +619,7 @@ function grafico(){const E=DADOS?.evol,c=$('#gCard'),med=$('#evolBox')._med;if(!
   <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Gráfico de ${nome}"><defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${cor}" stop-opacity=".32"/><stop offset="1" stop-color="${cor}" stop-opacity="0"/></linearGradient></defs>
   ${v.length>1?`<path d="${d} L${X(v.length-1)},${H-28} L${X(0)},${H-28}Z" fill="url(#gg)"/><path d="${d}" fill="none" stroke="${cor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pathLength="1" style="stroke-dasharray:1;stroke-dashoffset:1;animation:tr 1s ease forwards"/>`:''}
   <line id="gL" y1="14" y2="${H-26}" stroke="var(--tx3)" stroke-dasharray="3 4" opacity="0"/>
-  ${pts.map((q,i)=>`<circle cx="${q[0]}" cy="${q[1]}" r="${i===v.length-1?6:4}" fill="${i===v.length-1?cor:'var(--card)'}" stroke="${cor}" stroke-width="2"/><text x="${q[0]}" y="${q[1]-12}" text-anchor="middle" style="fill:var(--tx2);font-size:11px">${br(v[i])}</text><text x="${q[0]}" y="${H-8}" text-anchor="middle">${esc(ds[i].slice(0,5))}</text>`).join('')}</svg>${v.length>1?'<div class="muted" style="text-align:center">Arraste o dedo no gráfico para ver cada avaliação.</div>':''}<style>@keyframes tr{to{stroke-dashoffset:0}}</style>`;
+  ${pts.map((q,i)=>`<circle cx="${q[0]}" cy="${q[1]}" r="${i===v.length-1?6:4}" fill="${i===v.length-1?cor:'var(--card)'}" stroke="${cor}" stroke-width="2"/>${(v.length-1-i)%Math.ceil(v.length/7)?'':`<text x="${q[0]}" y="${q[1]-12}" text-anchor="middle" style="fill:var(--tx2);font-size:11px">${br(v[i])}</text><text x="${q[0]}" y="${H-8}" text-anchor="middle">${esc(ds[i].slice(0,5))}</text>`}`).join('')}</svg>${v.length>1?'<div class="muted" style="text-align:center">Arraste o dedo no gráfico para ver cada avaliação.</div>':''}<style>@keyframes tr{to{stroke-dashoffset:0}}</style>`;
   if(v.length<2)return;const sv=c.querySelector('svg'),cs=[...sv.querySelectorAll('circle')];
   const mostra=i=>{const fim=i===v.length-1,df=v[i]-v[0];$('#gV').textContent=br(v[i]);$('#gD').textContent=(i?(df>0?'+':df<0?'−':'')+br(Math.abs(df))+' '+u+' '+(fim?'no total':'até '+ds[i].slice(0,5)):'início · '+ds[0].slice(0,5));
     cs.forEach((q,j)=>{q.setAttribute('r',j===i?7:4);q.setAttribute('fill',j===i?cor:'var(--card)')});const l=$('#gL');l.setAttribute('x1',X(i));l.setAttribute('x2',X(i))};
@@ -658,7 +658,7 @@ async function enviarNota(){const tx=$('#txNota').value.trim();if(!tx)return toa
   catch(e){toast('Não deu para enviar. Confira a internet.')}finally{b.disabled=false;b.textContent='Enviar para o Gabriel'}}
 async function notasR(){const ns=NO?.notas||{},arr=[];for(const[k,v]of Object.entries(ns)){try{arr.push(await decifra(S.key,v))}catch(e){}}
   arr.sort((a,b)=>b.em.localeCompare(a.em));
-  $('#notasBox').innerHTML=arr.length?arr.map(n=>`<div class="card"><div class="row" style="margin-bottom:6px"><span class="m">${new Date(n.em).toLocaleDateString('pt-BR')}</span><span class="sp"></span>${(n.tags||[]).map(t=>`<span class="chip" style="min-height:28px;font-size:12.5px">${esc(t)}</span>`).join(' ')}</div><div style="white-space:pre-line;font-size:15.5px">${esc(n.tx)}</div></div>`).join(''):'<p class="muted">Nenhuma anotação enviada ainda.</p>'}
+  $('#notasBox').innerHTML=arr.length?arr.map(n=>`<div class="card"><div class="row" style="margin-bottom:6px"><span class="m">${new Date(n.em).toLocaleDateString('pt-BR')}</span><span class="sp"></span>${(n.tags||[]).map(t=>`<span class="chip" style="min-height:28px;font-size:12.5px">${esc(t)}</span>`).join(' ')}</div><div style="white-space:pre-line;overflow-wrap:anywhere;font-size:15.5px">${esc(n.tx)}</div></div>`).join(''):'<p class="muted">Nenhuma anotação enviada ainda.</p>'}
 
 /* ---------- guia ---------- */
 function guiaR(){const G=DADOS.guia||{};const sec=[];
