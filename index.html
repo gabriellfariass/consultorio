@@ -3766,7 +3766,7 @@ async function appRemover(p) {
 /* ============================================================
    USO DO APP E AVISOS PARA O GABRIEL
    Uso: pac/<pid>/visto = {em: último acesso, c: controle de água ligado} (gravado pelo app do paciente) + marcas + notas.
-   Avisos no aparelho: u/<uid>/av/msg = {h, fila:{id:{de,ate,iv,ct}}, nomes:{pid:{iv,ct}}} e av/push/<aparelho>.
+   Avisos no aparelho: u/<uid>/av/msg = {h, fila:{id:{de,ate,iv,ct}}, nomes:{pid:{iv,ct}} (recado), remarca:{pid:{iv,ct}} (pedido de outro horário)} e av/push/<aparelho>.
    Os textos sobem trancados com config.avisosMim.k; quem envia (notificacoes/enviar.mjs) só vê os horários.
    Quem abre o texto é o sw.js deste aparelho, com a chave não exportável guardada no idb "avisos".
    ============================================================ */
@@ -3824,7 +3824,7 @@ function usoPintar() {
 const Avisos = {
   LS: "gf-avisos", // código deste aparelho quando ligado; "nao" = dispensou o convite
   _h: null,
-  cfg: () => ({ consulta: 60, recado: true, plano: true, nome: true, ...(State.config?.avisosMim || {}) }),
+  cfg: () => ({ consulta: 60, recado: true, remarca: true, tarefa: true, plano: true, nome: true, ...(State.config?.avisosMim || {}) }),
   pode: () => "Notification" in window && "serviceWorker" in navigator && "PushManager" in window,
   aqui() { const k = localStorage.getItem(this.LS); return !!k && k !== "nao" && this.pode() && Notification.permission === "granted"; },
   oferecer() { return this.pode() && Notification.permission !== "denied" && !localStorage.getItem(this.LS) && !appSemNet(); },
@@ -3863,7 +3863,7 @@ const Avisos = {
     catch (e) { return toast("Não consegui desligar: " + (e.message || e)); }
     localStorage.setItem(this.LS, "nao"); toast("Avisos desligados neste aparelho.");
   },
-  /* consultas dos próximos 60 dias e vencimentos. "de"/"ate": janela em que o aviso ainda faz sentido */
+  /* consultas dos próximos 60 dias, tarefas e vencimentos. "de"/"ate": janela em que o aviso ainda faz sentido */
   lista() {
     const c = this.cfg(), agora = Date.now(), H = hoje(), out = [], ms = (d, h) => new Date(`${d}T${h}:00`).getTime();
     const por = (id, de, ate, t, x, v) => { if (ate > agora) out.push({ id, de, ate, m: { t, x, v } }); };
@@ -3879,8 +3879,15 @@ const Avisos = {
       if (n > 0) por(`p|${p.uid}|${i.vence}|antes`, ms(addDays(i.vence, -n), "09:00"), ms(addDays(i.vence, -1), "23:59"), `${quem} vence em ${fmtDate(i.vence)}`, "Toque para ver o plano na Central.", v);
       por(`p|${p.uid}|${i.vence}|dia`, ms(i.vence, "09:00"), ms(i.vence, "23:59"), `${quem} vence hoje`, "Toque para ver o plano na Central.", v);
     }
-    const nomes = c.recado ? State.patients.filter(p => p.app?.pid).map(p => ({ id: p.app.pid, m: { t: c.nome ? `Recado de ${p.nome}` : "Recado novo de paciente", x: "Toque para ler na Central.", v: "r:" + p.uid } })) : [];
-    return { fila: out, nomes };
+    // sem hora, a tarefa vence no fim do dia. A data vai escrita porque o aviso pode sair na véspera ou no próprio dia
+    if (c.tarefa) for (const t of State.tarefas || []) {
+      const d = prazoDate(t); if (t.feita || !d || t.prazo > addDays(H, 60)) continue;
+      por(`t|${t.id}|${t.prazo}|${t.hora || ""}`, d.getTime() - 864e5, d.getTime(), "Tarefa vence em menos de 24 horas", `${c.nome ? t.titulo + " · " : ""}${prazoTxt(t)}`, "t:");
+    }
+    const porPac = (liga, m) => liga ? State.patients.filter(p => p.app?.pid).map(p => ({ id: p.app.pid, m: m(p) })) : [];
+    const nomes = porPac(c.recado, p => ({ t: c.nome ? `Recado de ${p.nome}` : "Recado novo de paciente", x: "Toque para ler na Central.", v: "r:" + p.uid }));
+    const remarca = porPac(c.remarca, p => ({ t: `${c.nome ? p.nome : "Um paciente"} pediu para remarcar`, x: "Toque para responder na Central.", v: "h:" }));
+    return { fila: out, nomes, remarca };
   },
   async publicar() {
     const k = State.config?.avisosMim?.k; if (!k || appSemNet() || !Nuvem.on) return;
@@ -3888,9 +3895,9 @@ const Avisos = {
     if (this.aqui()) await idb.set("avisos", chave);
     const l = this.lista(), h = (await _hex(k + JSON.stringify(l))).slice(0, 24);
     if (h === (this._h ??= (await FB.get(Nuvem.ref("av/msg/h"))).val())) return;
-    const msg = { h, fila: {}, nomes: {} };
+    const msg = { h, fila: {}, nomes: {}, remarca: {} };
     for (const x of l.fila) msg.fila[(await _hex(k + x.id)).slice(0, 24)] = { de: x.de, ate: x.ate, ...await appCifrar(chave, x.m) };
-    for (const x of l.nomes) msg.nomes[x.id] = await appCifrar(chave, x.m);
+    for (const k of ["nomes", "remarca"]) for (const x of l[k]) msg[k][x.id] = await appCifrar(chave, x.m);
     await FB.set(Nuvem.ref("av/msg"), msg); this._h = h;
   },
   /* roda sempre que a nuvem confere: refaz a fila e renova a inscrição uma vez por abertura */
@@ -3898,17 +3905,17 @@ const Avisos = {
     if (!appSemNet() && this.aqui() && !this._ok) { this._ok = true; await this.inscrever().catch(e => console.warn("avisos", e)); }
     await this.publicar(); usoLer();
   },
-  /* destino do toque: a: = agenda, p:<uid> = plano, r:<uid> = recados */
+  /* destino do toque: a: = agenda, h: = Início, t: = tarefas, p:<uid> = plano, r:<uid> = recados */
   ir(v) {
     const [t, uid] = String(v || "").split(":"), p = State.patients.find(q => q.uid === uid);
-    if (t === "a") go("agenda"); else if (p) go("paciente", { id: p.id, tab: t === "r" ? "app" : "plano", ...(t === "r" ? { ler: 1 } : {}) });
+    if ({ a: 1, h: 1, t: 1 }[t]) go({ a: "agenda", h: "home", t: "tarefas" }[t]); else if (p) go("paciente", { id: p.id, tab: t === "r" ? "app" : "plano", ...(t === "r" ? { ler: 1 } : {}) });
   },
   abrir(v) { if (document.querySelector(".app") && !document.querySelector(".modal-bg") && Store.master) this.ir(v); else this.pend = v; },
   cartao() {
     const c = this.cfg(), on = this.aqui(), op = (v, l) => `<option value="${v}" ${+c.consulta === v ? "selected" : ""}>${l}</option>`, ck = (k, l) => `<label class="ap-ck"><input type="checkbox" data-avk="${k}" ${c[k] ? "checked" : ""}> ${l}</label>`;
     return `<div class="card" id="avC" style="margin-top:16px"><div class="card-h"><h3>Avisos para você</h3><span class="chip ${on ? "ok" : ""}">${on ? "ligados neste aparelho" : "desligados neste aparelho"}</span></div>
       <div class="field" style="max-width:320px"><span class="label">Lembrete de consulta</span><select id="avT">${op(30, "30 minutos antes")}${op(60, "1 hora antes")}${op(120, "2 horas antes")}${op(1440, "1 dia antes")}${op(0, "Não avisar")}</select></div>
-      <div class="ap-ckl" style="margin:0 0 14px">${ck("recado", "Recado novo de paciente")}${ck("plano", "Plano perto de vencer")}${ck("nome", "Mostrar o nome do paciente")}</div>
+      <div class="ap-ckl" style="margin:0 0 14px">${ck("recado", "Recado novo de paciente")}${ck("remarca", "Pedido para remarcar")}${ck("tarefa", "Tarefa que vence em menos de 24 horas")}${ck("plano", "Plano perto de vencer")}${ck("nome", "Mostrar o nome do paciente")}</div>
       <p class="muted" style="font-size:13px;line-height:1.5">As escolhas valem para todos os seus aparelhos. O nome aparece também com a tela bloqueada: desmarque se outras pessoas veem o seu celular.</p>
       <button class="btn ${on ? "ghost" : "accent"}" id="avB">${on ? "Desligar neste aparelho" : "Ligar neste aparelho"}</button></div>`;
   },
@@ -4267,7 +4274,7 @@ const GUIA = [
     { id: "diretas", t: "Cobrança, aniversário e congelados", p: ["Essas três vão direto pelo WhatsApp. Em <b>Mensagens</b>, abra <b>Cobrança</b>, <b>Aniversário</b> ou <b>Congelados</b>.", "Toque no ícone do WhatsApp, confira o texto e envie."], d: "O número ao lado do nome da aba mostra quantas faltam. Congelado recebe 1 convite por mês, e a Central para depois de 2 sem resposta.", ir: ["mensagens", "cobranca", ".tabs"] },
     { id: "textos", t: "Mudar os textos do WhatsApp", p: ["Em <b>Configurações</b>, abra <b>Textos do WhatsApp</b>.", "Escolha a mensagem e edite. São 3 versões de cada, e a Central reveza entre elas.", "Toque em <b>Salvar configurações</b>."], ir: ["config", "", "#cfTx"] },
     { id: "tarefas", t: "Anotar tarefas para não esquecer", p: ["No Início, toque em <b>Nova tarefa</b>, embaixo de <b>Precisa de você</b>.", "Escreva, escolha o prazo e, se quiser, o paciente.", "No dia do prazo ela aparece no Início. Terminou? Toque em <b>Feita</b>."], ir: ["home", "", "#hTar"] },
-    { id: "avisos", t: "Receber avisos no celular", p: ["No aparelho que deve avisar, abra <b>Configurações</b> e depois <b>Avisos para você</b>.", "Escolha quanto tempo antes da consulta quer o lembrete.", "Toque em <b>Ligar neste aparelho</b> e permita as notificações."], d: "No iPhone, abra a Central pelo ícone da tela inicial. Pelo Safari, os avisos não ligam.", ir: ["config", "", "#avB"] },
+    { id: "avisos", t: "Receber avisos no celular", p: ["No aparelho que deve avisar, abra <b>Configurações</b> e depois <b>Avisos para você</b>.", "Escolha quanto tempo antes da consulta quer o lembrete e marque os outros avisos: recado, pedido para remarcar, tarefa e plano.", "Toque em <b>Ligar neste aparelho</b> e permita as notificações."], d: "No iPhone, abra a Central pelo ícone da tela inicial. Pelo Safari, os avisos não ligam.", ir: ["config", "", "#avB"] },
   ]],
   ["Dinheiro e planos", [
     { id: "pago", t: "Marcar que o paciente pagou", p: ["Abra <b>Financeiro</b>.", "Em <b>Atendimentos</b> do mês, toque em <b>Pendente</b>. Vira <b>✓ Pago</b>."], d: "Tocou errado? Toque de novo que volta.", ir: ["financeiro", "", ".pay"] },
