@@ -2281,7 +2281,7 @@ function faltaDados(p) {
   const f = [!p.nascimento && "nascimento", !p.sexo && "sexo", !p.telefone && "WhatsApp"];
   const pl = p.plano;
   if (!pl || !pl.tipo) f.push("plano");
-  else { if (!pl.inicio) f.push("início do plano"); if (pl.valor === "" || pl.valor == null) f.push("valor do plano"); if (!pl.modalidade) f.push("presencial/online"); }
+  else { if (!gratuito(p)) { if (!pl.inicio) f.push("início do plano"); if (pl.valor === "" || pl.valor == null) f.push("valor do plano"); } if (!pl.modalidade) f.push("presencial/online"); }
   return f.filter(Boolean);
 }
 const nomeTag = (p, nome = p.nome) => { const fd = faltaDados(p); return `<span class="${congelado(p) ? "nm-cong" : ""}" ${congelado(p) ? 'title="Plano congelado"' : ""}>${esc(nome)}</span>${congelado(p) ? '<span class="nm-ic" title="Plano congelado">❄</span>' : ""}${fd.length ? `<span class="nm-fd" title="Falta: ${fd.join(", ")}">!</span>` : ""}`; };
@@ -2301,22 +2301,26 @@ const agoraISO = () => { const d = new Date(); return isoLocal(d) + String(d.get
 const passou = c => (c.data + c.hora) < agoraISO();
 /* conta como atendimento (para financeiro) se foi realizada, ou se já passou e não foi marcada como falta/cancelada */
 const atendida = c => c.status === "realizada" || (passou(c) && ["aguardando", "confirmada"].includes(c.status));
-const valorDe = (c, p) => c.valor != null && c.valor !== "" ? +c.valor : (p.plano?.tipo === "gratuidade" ? 0 : +(p.plano?.valor || 0));
+const gratuito = p => p.plano?.tipo === "gratuidade";
+/* gratuidade não deve nada: só vale o que já foi pago ou o que é de antes do início dela */
+const valorDe = (c, p) => gratuito(p) && c.pagamento !== "pago" && !(p.plano.inicio && c.data < p.plano.inicio) ? 0 : c.valor != null && c.valor !== "" ? +c.valor : gratuito(p) ? 0 : +(p.plano?.valor || 0);
 const proxima = p => consultasDe(p).find(c => !passou(c) && !["cancelada", "faltou"].includes(c.status));
 const ultima = p => consultasDe(p).filter(atendida).at(-1);
-/* contagem do plano (feitas/total). Total: avulsa 1, mensal 1, trimestral 3, semestral 6, gratuidade 3; falta e cancelada não contam */
+/* contagem do plano (feitas/total). Total: avulsa 1, mensal 1, trimestral 3, semestral 6. Gratuidade não vence nem tem total: só as feitas. Falta e cancelada não contam */
+const feitasTxt = n => `${n} consulta${n === 1 ? "" : "s"} feita${n === 1 ? "" : "s"}`;
 function contagemPlano(p) {
   const pl = p.plano, feitas = (p.consultas || []).filter(atendida), tipo = PLANOS[pl?.tipo];
   if (!tipo) return { n: feitas.length, aviso: "falta o plano" };
+  if (gratuito(p)) return { n: feitas.length };
   if (pl.tipo === "avulsa") return { n: proxima(p) ? 0 : Math.min(1, feitas.length), total: 1 }; // cada avulsa é uma conta nova
-  const total = pl.tipo === "gratuidade" ? 3 : tipo[1], n = feitas.filter(c => !pl.inicio || c.data >= pl.inicio).length;
+  const total = tipo[1], n = feitas.filter(c => !pl.inicio || c.data >= pl.inicio).length;
   if (pl.inicio) return { n, total };
   // sem início não dá para separar os ciclos: só vale como contagem do plano se couber nele
   return { n, total: n <= total ? total : null, aviso: "falta o início do plano" };
 }
 function chipContagem(p) {
   const { n, total, aviso } = contagemPlano(p), nota = aviso ? `<small class="ct-n">${aviso}</small>` : "";
-  if (!total) return `<div class="ct"><span class="chip">${n} feita${n === 1 ? "" : "s"}</span>${nota}</div>`;
+  if (!total) return `<div class="ct"><span class="chip">${feitasTxt(n)}</span>${nota}</div>`;
   const r = total - n, txt = r < 0 ? "passou do plano" : r === 0 ? "acabou" : r === 1 ? "resta 1" : `restam ${r}`;
   const cor = p.plano.status !== "ativo" ? "" : r <= 0 ? "bad" : r === 1 && n ? "warn" : "ok";
   return `<div class="ct"><span class="chip ${cor}"><b>${n}/${total}</b> ${txt}</span>${nota}</div>`;
@@ -2602,7 +2606,7 @@ function mensagensHoje() {
       if (atendida(c) && c.pagamento !== "pago" && valorDe(c, p) > 0 && diffDays(c.data, H) >= 3 && !ja(p, "cobranca:" + c.id)) out.push({ tipo: "cobranca", p, c, chave: "cobranca:" + c.id, quando: c.data });
     }
     const i = planoInfo(p);
-    if (i && p.plano?.status === "ativo" && APP_NOVO && i.dias <= 1 && !(p.app?.pid && USO.d[p.app.pid]?.renova === i.vence) && !ja(p, "plano:" + i.vence)) out.push({ tipo: "plano", p, chave: "plano:" + i.vence, quando: i.vence });
+    if (i?.vence && p.plano?.status === "ativo" && APP_NOVO && i.dias <= 1 && !(p.app?.pid && USO.d[p.app.pid]?.renova === i.vence) && !ja(p, "plano:" + i.vence)) out.push({ tipo: "plano", p, chave: "plano:" + i.vence, quando: i.vence });
     if (p.nascimento && p.nascimento.slice(5) === H.slice(5) && !ja(p, "aniver:" + H.slice(0, 4))) out.push({ tipo: "aniversario", p, chave: "aniver:" + H.slice(0, 4), quando: H });
   }
   return out;
@@ -2624,7 +2628,7 @@ function cartoesConsulta(p) {
   return `<div class="card pres fade"><div class="pres-c">
       <div><span class="label">Próxima consulta</span>${px ? `<b>${diaExtenso(px.data)} · ${hm(px.hora)}</b><small>${TIPOS[px.tipo]?.[0]}${modTxt(px, p)} · ${CONS_ST[px.status][0]}</small>` : `<b class="muted">Nenhuma marcada</b>`}<small>${ul ? `última: ${diaExtenso(ul.data)} · ${quando(diffDays(ul.data, hoje()))}` : px ? "" : "nenhuma consulta ainda"}</small>
         <div class="cc-a">${px ? `<button class="btn ghost sm" data-ec="${px.id}">Abrir</button>` : ""}<button class="btn ghost sm" id="mk">${icon("mais")} Marcar</button></div></div>
-      <div><span class="label">Plano</span>${i ? `<b>${chipPlano(p)}${chipModalidade(p)}</b><small>${i.vence ? `${i.vence < hoje() ? "venceu" : "vence"} em ${fmtDate(i.vence)}` : "sem vencimento"}${i.valor ? ` · ${brl(+i.valor)}` : ""}</small>${i?.progresso != null ? `<div class="pbar"><span style="width:${i.progresso * 100}%"></span></div>` : ""}` : '<b class="muted">Sem plano</b><small>Cadastre na aba Plano</small>'}</div>
+      <div><span class="label">Plano</span>${i ? `<b>${chipPlano(p)}${chipModalidade(p)}</b><small>${i.vence ? `${i.vence < hoje() ? "venceu" : "vence"} em ${fmtDate(i.vence)}` : gratuito(p) ? `não vence · ${feitasTxt(contagemPlano(p).n)}` : "sem vencimento"}${i.valor && !gratuito(p) ? ` · ${brl(+i.valor)}` : ""}</small>${i?.progresso != null ? `<div class="pbar"><span style="width:${i.progresso * 100}%"></span></div>` : ""}` : '<b class="muted">Sem plano</b><small>Cadastre na aba Plano</small>'}</div>
       <div><span class="label">Contato</span><b>${p.telefone ? esc(foneFmt(p.telefone)) : '<span class="muted">sem WhatsApp</span>'}</b>${p.obs ? `<small class="cc-obs">${esc(p.obs)}</small>` : `<small>${falta.length ? "falta " + falta.join(", ") : "cadastro completo"}</small>`}
         <div class="cc-a">${p.telefone ? `<button class="btn ghost sm" id="wa1">${icon("whats")} Conversa</button>` : ""}<button class="btn ghost sm" id="cad1">${falta.length ? "Completar" : "Cadastro"}</button><button class="btn ghost sm ic" id="ntp" title="Nova tarefa para este paciente">${icon("tarefas")}</button></div></div>
     </div>
@@ -2650,7 +2654,7 @@ function abaPlano(T, p) {
     <div class="card span2"><h3>Plano assinado</h3>
       <div class="row">
         <div class="field"><span class="label">Tipo</span><select id="pt">${Object.entries(PLANOS).map(([k, [l]]) => `<option value="${k}" ${pl.tipo === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-        <div class="field"><span class="label">Início</span><input type="date" id="pi" value="${pl.inicio || ""}">${pl.inicio ? "" : '<small class="muted" style="display:block;margin-top:4px">Preencha para o app calcular o vencimento.</small>'}</div>
+        <div class="field"><span class="label">Início</span><input type="date" id="pi" value="${pl.inicio || ""}">${pl.inicio || gratuito(p) ? "" : '<small class="muted" style="display:block;margin-top:4px">Preencha para o app calcular o vencimento.</small>'}</div>
         <div class="field"><span class="label">Valor por consulta (R$)</span><input class="num" id="pv" inputmode="decimal" value="${pl.valor ?? ""}"></div>
         <div class="field"><span class="label">Atendimento</span><div class="seg" id="pm">${Object.entries(MODALIDADES).map(([k, l]) => `<button type="button" data-m="${k}" class="${(pl.modalidade || "presencial") === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
       </div>
@@ -2661,7 +2665,7 @@ function abaPlano(T, p) {
       ${i ? `<div style="margin-bottom:12px">${chipPlano(p)}${chipModalidade(p)}</div>
         ${i.vence ? `<div class="mini" style="margin-bottom:10px"><span class="label">Vencimento</span><b style="font-size:22px">${fmtDate(i.vence)}</b><small class="muted">${i.dias >= 0 ? `faltam ${i.dias} dias` : `venceu há ${-i.dias} dias`}${(pl.congelamentos || []).length ? " · já inclui os dias congelados" : ""}</small></div><div class="pbar" style="margin-bottom:16px"><span style="width:${i.progresso * 100}%"></span></div>` : ""}
         <div class="seg wrap" id="pst">${Object.entries(PLANO_ST).map(([k, [l]]) => `<button data-st="${k}" class="${pl.status === k ? "on" : ""}">${l}</button>`).join("")}</div>
-        <p class="muted" style="font-size:12.5px;line-height:1.5;margin:12px 0 0"><b>Suspenso:</b> parado por falta de pagamento, o vencimento continua correndo.<br><b>Congelado:</b> pausa combinada, o vencimento é empurrado pelos dias parados.${cong ? `<br>Congelado desde ${fmtDate(cong.inicio)}.` : ""}</p>`
+        <p class="muted" style="font-size:12.5px;line-height:1.5;margin:12px 0 0">${gratuito(p) ? `A gratuidade não vence. ${feitasTxt(contagemPlano(p).n)} até hoje.` : "<b>Suspenso:</b> parado por falta de pagamento, o vencimento continua correndo.<br><b>Congelado:</b> pausa combinada, o vencimento é empurrado pelos dias parados."}${cong ? `<br>Congelado desde ${fmtDate(cong.inicio)}.` : ""}</p>`
       : '<div class="empty" style="padding:20px">Nenhum plano cadastrado.</div>'}</div>
   </div>
   ${(p.planosAnteriores || []).length ? `<div class="card" style="margin-top:16px"><h3>Planos anteriores</h3><table class="t"><tr><th>Tipo</th><th>Início</th><th>Vencimento</th><th class="r">Valor</th></tr>${p.planosAnteriores.slice().reverse().map(x => `<tr><td>${PLANOS[x.tipo]?.[0]}</td><td>${fmtDate(x.inicio)}</td><td>${fmtDate(x.vence)}</td><td class="r">${brl(+x.valor || 0)}</td></tr>`).join("")}</table></div>` : ""}`;
@@ -2850,7 +2854,7 @@ function consultaForm(c = {}, p0 = null) {
     const setMod = v => { mod = v; m.querySelectorAll("#cm button").forEach(x => x.classList.toggle("on", x.dataset.m === v)); $("#clB", m).hidden = v !== "online"; };
     m.querySelectorAll("#cm button").forEach(b => (b.onclick = () => setMod(b.dataset.m)));
     const pSel = () => State.patients.find(p => p.id === $("#cp", m).value);
-    const upd = () => { const p = pSel(); setMod(modDe(c, p) || "presencial"); if (p && nova) { $("#ct", m).value = c.tipo || tipoSugerido(p); $("#cv", m).placeholder = p.plano?.valor ? `do plano: ${brl(+p.plano.valor)}` : "sem valor no plano"; if (c.valor == null && p.plano?.valor !== "" && p.plano?.valor != null) $("#cv", m).value = fmt(+p.plano.valor, 2); }
+    const upd = () => { const p = pSel(); setMod(modDe(c, p) || "presencial"); if (p && nova) { $("#ct", m).value = c.tipo || tipoSugerido(p); const vp = gratuito(p) ? 0 : p.plano?.valor; $("#cv", m).placeholder = vp ? `do plano: ${brl(+vp)}` : "sem valor no plano"; if (c.valor == null && vp !== "" && vp != null) $("#cv", m).value = fmt(+vp, 2); }
       const av = $("#cpAv", m); if (av) av.innerHTML = p ? [congelado(p) ? `<span class="chip info">❄ plano congelado: lembre de reativar em Plano e pagamentos</span>` : "", faltaDados(p).length ? `<span class="chip warn">falta ${faltaDados(p).join(", ")}</span>` : ""].join(" ") : ""; };
     $("#cp", m).onchange = upd; upd();
     m.querySelectorAll("#cs button").forEach(b => (b.onclick = () => { st = b.dataset.s; m.querySelectorAll("#cs button").forEach(x => x.classList.toggle("on", x === b)); }));
@@ -4279,7 +4283,7 @@ const GUIA = [
   ["Dinheiro e planos", [
     { id: "pago", t: "Marcar que o paciente pagou", p: ["Abra <b>Financeiro</b>.", "Em <b>Atendimentos</b> do mês, toque em <b>Pendente</b>. Vira <b>✓ Pago</b>."], d: "Tocou errado? Toque de novo que volta.", ir: ["financeiro", "", ".pay"] },
     { id: "cobrar", t: "Cobrar quem está devendo", p: ["Em <b>Financeiro</b>, veja <b>Inadimplentes</b>. Só entra quem deve de meses anteriores.", "Toque no ícone do WhatsApp: a mensagem abre pronta.", "Recebeu? Toque em <b>Pago</b>."], ir: ["financeiro", "", "[data-wc]"] },
-    { id: "renovar", t: "Renovar, congelar ou suspender um plano", p: ["Na ficha, abra <b>Plano</b>.", "Para renovar, toque em <b>Renovar</b>: começa um novo ciclo.", "Para pausar, em <b>Situação</b>, escolha <b>Congelado</b> (pausa combinada, o vencimento anda junto) ou <b>Suspenso</b> (não pagou, o vencimento continua correndo)."], d: "Congelado e suspenso bloqueiam o app do paciente na hora. Voltou? Escolha <b>Ativo</b>.", ir: ["paciente", "plano", "#pst"], pac: 1 },
+    { id: "renovar", t: "Renovar, congelar ou suspender um plano", p: ["Na ficha, abra <b>Plano</b>.", "Para renovar, toque em <b>Renovar</b>: começa um novo ciclo. A gratuidade não vence: a Central só conta as consultas feitas.", "Para pausar, em <b>Situação</b>, escolha <b>Congelado</b> (pausa combinada, o vencimento anda junto) ou <b>Suspenso</b> (não pagou, o vencimento continua correndo)."], d: "Congelado e suspenso bloqueiam o app do paciente na hora. Voltou? Escolha <b>Ativo</b>.", ir: ["paciente", "plano", "#pst"], pac: 1 },
   ]],
   ["Usar no dia a dia", [
     { id: "buscar", t: "Achar um paciente rápido", p: ["No celular, toque no <b>+</b> e em <b>Buscar paciente</b>.", "No PC e no tablet, use a <b>lupa</b> no menu ao lado (no teclado, Ctrl e K).", "Digite parte do nome."], ir: ["home", "", "#criarBtn,#buscaBtn"] },
