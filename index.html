@@ -3034,7 +3034,7 @@ function precisa() {
   }
   for (const p of State.patients) { const n = recadosNovos(p); if (n) add(p, `${N(p)} deixou ${n === 1 ? "um recado" : `${n} recados`} para você no app.`, B(`data-ler="${p.uid}"`, "Ler", "accent")); }
   for (const p of State.patients) {
-    if (p.fotoEnv) add(p, `${N(p)} mandou ${p.fotoEnv === 1 ? "uma foto" : `${p.fotoEnv} fotos`} pelo app.`, B(`data-go="${p.id}|fotos"`, "Ver", "accent"), `p|${p.id}|fotos`);
+    const nv = (p.fotos || []).filter(f => f.env).length; if (nv) add(p, `${N(p)} mandou ${nv === 1 ? "uma foto" : `${nv} fotos`} pelo app.`, B(`data-go="${p.id}|fotos"`, "Ver", "accent"), `p|${p.id}|fotos`);
     const q = fotoPedido(p), n = q?.angs.length; if (q?.c && q.c.data >= H && q.c.data <= addDays(H, 1) && !ENV.v[p.app?.pid]) add(p, `${N(p)} tem consulta online ${dia(q.c.data)}, e ${n === 4 ? "ainda não mandou as fotos" : n === 1 ? "falta 1 foto" : `faltam ${n} fotos`}.`, B(`data-pf="${p.id}"`, `${icon("whats")} Pedir`), `p|${p.id}|fotos`);
   }
   for (const t of (State.tarefas || []).filter(t => ["atrasada", "hoje"].includes(estadoTarefa(t))).sort(ordemTarefas)) {
@@ -4346,7 +4346,8 @@ const Fotos = {
   /* uma foto por vez, na ordem em que chegam: alinha, corta e guarda. Devolve {erro} ou {f, av, velha} */
   entrar(p, data, arq, env) {
     const r = (this.corte || Promise.resolve()).then(async () => {
-      try { const x = await this.padronizar(arq, p.fotos || []); if (!x.erro) { const tem = a => p.fotos?.some(f => f.data === data && f.ang === a); if (env) { if (tem(x.f.ang) && !tem(env)) x.f.ang = "fc".includes(env) ? env : x.f.ang; x.f.env = env; } x.velha = await this.guardar(p, data, x); } return x; }
+      try { const x = await this.padronizar(arq, p.fotos || []); if (!x.erro) { const tem = a => p.fotos?.some(f => f.data === data && f.ang === a); if (env) { // veio do app: frente e costas valem como a pessoa mandou; de lado, vale o que se vê
+        if ("fc".includes(env)) x.f.ang = env; else if ("fc".includes(x.f.ang) || (x.f.ang !== env && tem(x.f.ang))) return { erro: "Posição trocada.", motivo: 4 }; x.f.env = 1; } x.velha = await this.guardar(p, data, x); } return x; }
       catch (e) { console.warn("foto", e); const ruim = /decode|InvalidState/i.test(e.name + e.message); return { falhou: !ruim, erro: ruim ? "Este formato não abre neste navegador. Use JPG ou PNG." : this.motor ? "Algo falhou ao ler a foto." : "Não consegui baixar a ferramenta de corte. Confira a internet." }; }
     });
     this.corte = r; return r;
@@ -4396,7 +4397,10 @@ const Fotos = {
 };
 
 /* consultas com fotos, da mais antiga para a mais nova: a 1ª é o mês 1 */
-const fotoMeses = p => [...new Set((p.fotos || []).map(f => f.data))].sort().map((data, i) => ({ n: i + 1, data, f: Object.fromEntries((p.fotos || []).filter(f => f.data === data).map(f => [f.ang, f])) }));
+const fotoMeses = p => { // ordem fixa (a lista vem em ordens diferentes em cada aparelho, e isto entra no appHash); dois do mesmo ângulo: vale a mais nova
+  const F = [...(p.fotos || [])].sort((a, b) => (a.id < b.id ? 1 : -1));
+  return [...new Set(F.map(f => f.data))].sort().map((data, i) => ({ n: i + 1, data, f: Object.fromEntries(Object.keys(ANG).map(a => [a, F.find(f => f.data === data && f.ang === a)]).filter(x => x[1])) }));
+};
 /* medidas da avaliação daquele mês: a mais próxima da data, até 15 dias. Sem avaliação, sem número */
 function fotoMedidas(p, data) {
   const dias = a => Math.abs(dt(a.data) - dt(data)) / 864e5, a = [...(p.avaliacoes || [])].sort((x, y) => dias(x) - dias(y))[0];
@@ -4469,12 +4473,13 @@ function fotoAnexar(p, data, depois) {
    O pedido segue a consulta: online = o app pede de 2 dias antes até o dia seguinte; presencial = nada. p.fotoPed = pedido feito à mão ou para refazer.
    pac/<pid>/pede = "data;ângulos que faltam;mostrar a partir de;refazer" (ex.: "2027-01-05;fc;2027-01-03;c2k9x": c = ângulo, 2 = motivo, k9x = marca do pedido)
    fotosenv/<pid>/<ângulo> = {iv, ct, d: data, em} trancado com a chave do login. A Central puxa, corta, guarda como as outras e apaga de lá */
-const REFAZ = { 1: "A foto ficou escura", 2: "O corpo não apareceu inteiro", 3: "Ficou longe da câmera", 4: "O lado ficou trocado" };
+const REFAZ = { 1: "A foto ficou escura", 2: "O corpo não apareceu inteiro", 3: "Ficou longe da câmera", 4: "A posição não era essa" };
 const fotoFaltam = (p, data, angs = "fcde") => [...angs].filter(a => !p.fotos?.some(f => f.data === data && f.ang === a)).join("");
 function fotoPedido(p) {
-  if (!appAtivo(p)) return null; const m = p.fotoPed, fm = m && fotoFaltam(p, m.data, m.angs); if (fm) return { data: m.data, angs: fm, de: m.em, re: m.re || {}, manual: true };
-  const c = consultasDe(p).find(c => !["cancelada", "faltou"].includes(c.status) && modDe(c, p) === "online" && c.data >= addDays(hoje(), -1)); if (!c) return null;
+  if (!appAtivo(p)) return null; const m = p.fotoPed, fm = m && fotoFaltam(p, m.data, m.angs), mao = fm && { data: m.data, angs: fm, de: m.em, re: m.re || {}, manual: true };
+  const c = consultasDe(p).find(c => !["cancelada", "faltou"].includes(c.status) && modDe(c, p) === "online" && c.data >= addDays(hoje(), -1)); if (!c) return mao || null;
   const longe = d => Math.abs(diffDays(d, c.data)), data = fotoMeses(p).map(x => x.data).filter(d => longe(d) <= 10).sort((a, b) => longe(a) - longe(b))[0] || c.data, angs = fotoFaltam(p, data); // remarcou: valem as que já chegaram
+  if (mao) return mao.data === data ? { ...mao, angs, c } : mao; // refazer uma não esconde as outras que faltam
   return angs ? { data, angs, de: addDays(c.data, -2), re: {}, c } : null;
 }
 const fotoPedeTxt = p => { const x = fotoPedido(p); return x ? [x.data, x.angs, x.de, [...x.angs].filter(a => x.re[a]).map(a => a + x.re[a]).join(",")].join(";") : null; };
@@ -4497,10 +4502,8 @@ const ENV = {
       const y = this.v[pid]?.[a]; if (y?.iv !== x.iv || y.peg?.por !== eu || !Store.master) continue;
       let arq; try { arq = new Blob([await aesDec(cred.key, x)], { type: "image/jpeg" }); } catch { await FB.remove(no); continue; } // não é deste login
       const r = await Fotos.entrar(p, x.d, arq, a); if (r.falhou) { this.tenta[x.iv] = Date.now() + 60000; setTimeout(() => this.puxar(), 61000); continue; }
-      if (r.erro) await fotoPedir(p, x.d, a, fotoRe(a, 2)); else { p.fotoEnv = (p.fotoEnv || 0) + 1; await Store.savePatient(p); veio = true; toast(`${primeiroNome(p.nome)} mandou uma foto pelo app.`); }
+      if (r.erro || (r.f.ang !== a && fotoFaltam(p, x.d, a))) await fotoPedir(p, x.d, a, fotoRe(a, r.erro ? r.motivo || 2 : 4)); if (!r.erro) { veio = true; toast(`${primeiroNome(p.nome)} mandou uma foto pelo app.`); }
       if (this.v[pid]?.[a]?.iv === x.iv) await FB.remove(no);
-      // mandou o mesmo lado duas vezes: pede o que ficou faltando
-      const q = fotoPedido(p); if (q && !Object.keys(this.v[pid] || {}).length) for (const b of q.angs) if (!q.re[b] && p.fotos.some(f => f.data === q.data && f.env === b)) await fotoPedir(p, q.data, b, fotoRe(b, 4));
     }
     if (veio) Nuvem.redesenhar();
   },
@@ -4577,7 +4580,7 @@ async function fotoImagem(p) {
 
 /* ficha do paciente › Fotos */
 function abaFotos(T, p) {
-  if (p.fotoEnv) { delete p.fotoEnv; Store.savePatient(p); }
+  if (p.fotos?.some(f => f.env)) { p.fotos.forEach(f => delete f.env); Store.savePatient(p); } // env = chegou pelo app e ainda não foi vista
   const ped = fotoPedido(p), nomes = a => [...a].map(x => ANG[x].toLowerCase()).join(", ");
   const ms = fotoMeses(p), c = fotoControles(p), { e, com, s } = fotoSel(p), pinta = () => T.isConnected && abaFotos(T, p);
   const cortada = s.filter(m => !m.f[e.ang].l).map(m => m.n);
@@ -4951,12 +4954,12 @@ const Nuvem = {
     for (const [k, obj] of Object.entries(sobe)) {
       const txt = JSON.stringify(obj), h = await this.hash(canonSem(obj));
       if (h === this.rh[k]) continue;
-      // fusível: se a mesma caixa subir demais em pouco tempo, segura um pouco (evita vai-e-volta infinito)
-      const agora = Date.now(), c = (this._cnt[k] = (this._cnt[k] || []).filter(t => agora - t < 60000));
-      if (c.length >= 20) { console.warn("nuvem: segurando", k); this.agendarConferir(15000); continue; }
-      c.push(agora);
       if (k === "tarefas" && !this.rh[k] && !(obj.lista.length || Object.keys(obj.excl).length)) continue;
       if (k === "excl" && !this.rh[k] && !Object.keys(obj).length) continue;
+      // fusível: se a mesma caixa subir demais em pouco tempo, segura um pouco (evita vai-e-volta infinito)
+      const agora = Date.now(), c = (this._cnt[k] = (this._cnt[k] || []).filter(t => agora - t < 60000));
+      if (c.length >= 40) { console.warn("nuvem: segurando", k); this.agendarConferir(15000); continue; }
+      c.push(agora);
       const box = JSON.stringify(await aesEnc(Store.master, enc.encode(txt))), antes = this.rh[k];
       this.rh[k] = h;
       tarefas.push(FB.set(this.ref("itens/" + k), { box, h, por: m.aparelho, em: FB.serverTimestamp() }).catch(e => { if (this.rh[k] === h) this.rh[k] = antes; throw e; }));
@@ -5295,6 +5298,8 @@ function decidir(lm = "", lb = "", rm = "", rb = "", lv, rv) {
   return { lado: lv !== undefined && semCarimbo(rv) > semCarimbo(lv) ? "r" : "l", conflito: true };
 }
 
+/* o que a Central grava sozinha em p.app não é edição de ninguém: dois aparelhos publicando juntos não viram conflito */
+const soAuto = a => { const { hash, publicadoEm, pede, retorno, vence, link, quieto, ativo, espera, antes, ...x } = a || {}; return JSON.stringify(Object.entries(x).sort()); };
 function mesclarPaciente(L, R, origem) {
   const out = structuredClone(L), rel = { mud: 0, conf: [], itens: {} };
   out._mf ||= {}; out._del ||= {}; out._conf ||= [];
@@ -5306,7 +5311,7 @@ function mesclarPaciente(L, R, origem) {
     if (JSON.stringify(L[k]) === JSON.stringify(R[k])) { if (R._mf?.[k] && !L._mf?.[k]) out._mf[k] = R._mf[k]; continue; }
     const lf = L._mf?.[k] || {}, rf = R._mf?.[k] || {}, d = decidir(lf.m, lf.b, rf.m, rf.b, { v: L[k] }, { v: R[k] });
     if (d.lado === "r") { if (R[k] === undefined) delete out[k]; else out[k] = structuredClone(R[k]); out._mf[k] = rf; rel.mud++; rel.itens.cadastro = (rel.itens.cadastro || 0) + 1; }
-    if (d.conflito) guardar("campo", k, d.lado === "r" ? L[k] : R[k]);
+    if (d.conflito && !(k === "app" && soAuto(L.app) === soAuto(R.app))) guardar("campo", k, d.lado === "r" ? L[k] : R[k]);
   }
   // listas (avaliações, consultas, anotações)
   for (const A of ARR_P) {
@@ -5329,7 +5334,7 @@ function mesclarPaciente(L, R, origem) {
             lista.push({ ...structuredClone(perdedor), id: idc, _b: "", texto: `[Outra versão, editada no ${onde}]\n${perdedor.texto || ""}` });
             rel.conf.push({ tipo: A, chave: r.id });
           }
-        } else guardar(A, r.id, perdedor);
+        } else if (A !== "fotos") guardar(A, r.id, perdedor); // foto: vale a mais nova, e a marca de envio se refaz sozinha
       }
     }
     // apagados do outro lado
