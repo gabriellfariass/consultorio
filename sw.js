@@ -1,5 +1,5 @@
 // Guarda o app no aparelho para abrir mesmo sem internet. Sempre tenta a versão nova primeiro.
-const CACHE = "gf-consultorio-v17-21";
+const CACHE = "gf-consultorio-v17-22";
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "pdfjs/pdf.min.mjs", "pdfjs/pdf.worker.min.mjs"]))); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {

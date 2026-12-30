@@ -2221,6 +2221,9 @@ const normNome = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerC
 /* ============================================================
    REGRAS DO CONSULTÓRIO: planos, consultas, financeiro, mensagens
    ============================================================ */
+/* false = os pacientes ainda estão no app antigo: não responde, não confirma, não remarca nem envia trocas. Aí a Central não espera resposta pelo app
+   e grava a data da consulta do jeito que ele e os lembretes antigos leem. Virar true junto com a publicação do paciente/ e do notificacoes/ novos */
+const APP_NOVO = false;
 const PLANOS = { avulsa: ["Avulsa", 0], mensal: ["Mensal", 1], trimestral: ["Trimestral", 3], semestral: ["Semestral", 6], gratuidade: ["Gratuidade", 0] };
 const PLANO_ST = { ativo: ["Ativo", "ok"], suspenso: ["Suspenso", "bad"], congelado: ["Congelado", "info"] };
 const CONS_ST = {
@@ -2488,7 +2491,7 @@ function abrirFila(pid) {
   });
 }
 /* confirmação: a pessoa confirma no app; o WhatsApp vai no dia, às 8h, só para quem não confirmou. Consulta antes das 10h: na véspera, às 18h */
-const CEDO = "10:00";
+const CEDO = APP_NOVO ? "10:00" : "24:00"; // no app antigo a pessoa não confirma: todas na véspera
 const consultasConfirmar = () => todasConsultas().filter(c => c.status !== "cancelada" && ((c.data === hoje() && !passou(c)) || c.data === addDays(hoje(), 1))).sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
 const msgConf = c => c.data === hoje() ? "manha" : "confirmacao";
 const confEnviada = c => c.p.msgs?.["manha:" + c.id] === c.data || (c.p.msgs?.["confirmacao:" + c.id] || "") >= addDays(c.data, -1);
@@ -2583,7 +2586,7 @@ VIEWS.mensagens = el => {
     ${cat === "lista" ? `<div class="card fade"><div class="card-h"><h3>Quem recebe toda quarta às 18h</h3><button class="btn ghost sm" id="lqT" style="flex:none">${nLista === listaQ.length ? "Desmarcar todos" : "Marcar todos"}</button></div>
       <label class="ap-ck" style="align-items:flex-start;margin-bottom:10px"><input type="checkbox" id="lqA" style="flex:none" ${State.config?.autoQuarta ? "checked" : ""}><span><b>Programar toda quarta, 18h.</b> Abra a Central na quarta e deixe a aba aberta. Quando você parar de usar, ela entra na tela do agente e espera as 18h. Desligado, você inicia pelo botão Ativar agente.</span></label>
       ${listaQ.map(p => `<div class="who line" style="flex-wrap:wrap"><label class="who" style="flex:1;min-width:190px;cursor:pointer"><input type="checkbox" data-lq="${p.id}" ${p.quarta ? "checked" : ""}>${avatar(p)}<div style="flex:1;min-width:0"><b>${esc(p.nome)}</b><small>${[congelado(p) ? "congelado" : "", foneWa(p.telefone) ? "" : "sem WhatsApp no cadastro"].filter(Boolean).join(" · ")}</small></div></label></div>`).join("") || '<div class="empty" style="padding:18px 10px">Nenhum paciente ativo ou congelado.</div>'}</div>` : cat === "confirmar" ? `<div class="card fade"><div class="card-h"><p class="muted" style="margin:0;font-size:13px">No dia, às 8h, vai só para quem não confirmou no app. Consulta antes das 10h: na véspera, às 18h.</p><button class="btn ghost sm" id="mqT" style="flex:none">Editar textos</button></div>${listaConfirmar(conf)}</div>
-    ` : `<div class="card fade"><div class="card-h"><p class="muted" style="margin:0;font-size:13px">${{ semanal: "O app pergunta na quarta. Na quinta, quem não respondeu aparece aqui. Quem não tem o app entra já na quarta.", marcar: `Ativos sem consulta no mês, sem horário marcado e há ${DIAS_COBRAR} dias ou mais da última.`, voltar: `Um convite por mês, a partir de ${DIAS_CONVITE} dias de congelamento. Para depois de ${MAX_SEM_RESPOSTA} seguidos sem resposta.` }[cat]}</p><button class="btn ghost sm" id="mqT" style="flex:none">Editar textos</button></div>
+    ` : `<div class="card fade"><div class="card-h"><p class="muted" style="margin:0;font-size:13px">${{ semanal: APP_NOVO ? "O app pergunta na quarta. Na quinta, quem não respondeu aparece aqui. Quem não tem o app entra já na quarta." : "Ativos com consulta marcada ou que consultaram neste mês. Uma mensagem por semana, na quarta.", marcar: `Ativos sem consulta no mês, sem horário marcado e há ${DIAS_COBRAR} dias ou mais da última.`, voltar: `Um convite por mês, a partir de ${DIAS_CONVITE} dias de congelamento. Para depois de ${MAX_SEM_RESPOSTA} seguidos sem resposta.` }[cat]}</p><button class="btn ghost sm" id="mqT" style="flex:none">Editar textos</button></div>
       ${falta.map(linha).join("") || `<div class="empty" style="padding:18px 10px">${xs.length ? "Todos já receberam ✓" : "Ninguém para enviar nesta quarta."}</div>`}${feitas.map(linha).join("")}</div>`}
     ${cat === "lista" ? `<div class="card fade" id="nmC" style="margin-top:16px"><div class="card-h"><h3>Não recebem mensagens</h3></div><p class="muted" style="margin:0 0 10px;font-size:13px">Ficam fora de tudo: quarta, confirmação, convites e agente.</p>${State.patients.filter(p => p.semMsg).map(p => `<div class="who line">${avatar(p)}<b style="flex:1;min-width:0">${esc(p.nome)}</b><button class="btn ghost sm" data-nm="${p.id}">Voltar a enviar</button></div>`).join("")}<select class="ta" id="nmA" style="width:auto;max-width:100%;margin-top:10px"><option value="">Adicionar paciente…</option>${State.patients.filter(p => !p.semMsg).map(p => `<option value="${p.id}">${esc(p.nome)}</option>`).join("")}</select></div>` : ""}
     ${cat === "semanal" ? cardSemanaApp() : ""}
@@ -3878,6 +3881,7 @@ async function appSinc(p, cred) {
   const pl = p.plano?.status === "ativo" && !p.semMsg && planoInfo(p)?.vence;
   const v = { vence: pl ? `${pl};${State.config?.avisoPlano ?? 7}` : null, link: c ? linkDe(c, p) : "", quieto: p.semMsg ? true : null, retorno: c ? `${c.data}T${c.hora || ""};${modDe(c, p)}${c.status === "confirmada" ? ";ok" : ""}` : null };
   let mudou = false;
+  if (!APP_NOVO) { const x = c ? c.data : null; if (cred || a.retorno !== x) { await FB.set(appRef(pid + "/retorno"), x); a.retorno = x; mudou = true; } return mudou; }
   // horários livres para remarcar: só para quem tem consulta marcada. A memória é por sessão, para não regravar a ficha todo dia
   const vg = c ? vagasDe(c) : null; if (cred || VAGAS[pid] !== vg) { await FB.set(appRef(pid + "/vagas"), vg); VAGAS[pid] = vg; }
   // já resolvido por aqui (ficou no mesmo horário): o app para de mostrar o pedido
@@ -3909,8 +3913,8 @@ const CONF = {
   },
 };
 /* recebe avisos pelo app: tem as notificações ligadas. Fica gravado para valer também sem internet */
-const noApp = p => !!p.app?.pid && appAtivo(p); // tem o app, com ou sem notificação
-const temApp = p => !!p.app?.notif && appAtivo(p);
+const noApp = p => APP_NOVO && !!p.app?.pid && appAtivo(p); // tem o app, com ou sem notificação
+const temApp = p => APP_NOVO && !!p.app?.notif && appAtivo(p);
 function appDados(p) {
   const G = guiaDe(p), a = p.app || {};
   const evs = sortEvals(p).map(x => Calc.tudo(x, p));
@@ -3918,6 +3922,7 @@ function appDados(p) {
   return {
     nome: p.nome, atualizado: hoje(), whats: (State.config?.meuWhats || "5527999364196").replace(/\D/g, ""),
     ...(a.recado ? { recado: { texto: a.recado, data: a.recadoEm || hoje() } } : {}),
+    ...(!APP_NOVO && proxima(p) ? { retorno: proxima(p).data + (proxima(p).hora ? "T" + proxima(p).hora : "") } : {}),
     ...(a.dieta ? { dieta: { atualizada: a.dieta.em, refs: a.dieta.refs } } : {}),
     guia: (() => { const S = secoesDe(p), g = {};
       if (S.includes("doces")) g.doces = docesDaDieta(a.dieta?.refs, G.doces);
@@ -3951,7 +3956,8 @@ async function appAtualiza(p) {
   const a = p.app; if (!a?.pid || appTel(p.telefone).length < 10 || !appNasc(p.nascimento)) return;
   // 1ª vez depois da versão que publica sozinha: recado digitado e nunca enviado vira rascunho
   if (!a.hash && a.recado && (a.recadoEm || "") > (a.publicadoEm || "").slice(0, 10)) { a.rasc = a.recado; delete a.recado; }
-  if (a.hash === appHash(p)) return;
+  if (!a.hash && a.dieta && a.dieta.em > (a.publicadoEm || "").slice(0, 10)) a.espera = true; // dieta trocada e ainda não publicada: espera ele tocar em Publicar
+  if (a.espera || a.hash === appHash(p)) return;
   try { await appPublicar(p); const e = $("#apSt"); if (e && State.param?.id === p.id) e.textContent = "No app, em dia"; } catch (e) { console.warn("app", e); }
 }
 async function appPublicar(p) {
@@ -3966,7 +3972,7 @@ async function appPublicar(p) {
   await appSinc(p, c);
   await FB.set(appRef(c.pid + "/ativo"), appAtivo(p));
   if (velho) await FB.remove(appRef(velho)); // tira o acesso antigo
-  a.desde ||= hoje(); a.hash = appHash(p); delete a.antes; a.pid = c.pid; a.publicadoEm = new Date().toISOString(); a.ativo = appAtivo(p);
+  a.desde ||= hoje(); a.hash = appHash(p); delete a.antes; delete a.espera; a.pid = c.pid; a.publicadoEm = new Date().toISOString(); a.ativo = appAtivo(p);
   await Store.savePatient(p);
 }
 /* congelar/suspender o plano tira o acesso na hora; reativar devolve */
@@ -4032,6 +4038,7 @@ async function desfazerOpcao1(p, ref, para) {
 /* cartão "O que mais troca": aba Dieta e app e Modo consulta */
 async function pintaTrocas(box, p) {
   if (!box) return; if (!p.app?.pid) return box.remove();
+  if (!APP_NOVO) { box.innerHTML = '<h3>O que mais troca</h3><p class="muted" style="margin:0">As trocas começam a aparecer aqui quando o app novo dos pacientes estiver no ar.</p>'; return; }
   let m; try { m = await appMarcas(p); } catch (e) { box.innerHTML = `<h3>O que mais troca</h3><p class="muted">Não consegui buscar: ${esc(e.message || String(e))}.</p>`; return; }
   if (!box.isConnected) return;
   const L = trocasDe(m, p), mud = [...new Map((p.app.dieta?.mud || []).map(x => [x.ref + x.para, x])).values()], q = s => esc(separaAlimento(s).n);
@@ -4261,16 +4268,16 @@ function importarNutrio(p, depois) {
   inp.click();
 }
 function cartaoApp(p) {
-  const a = p.app || {}, ok = !!a.pid, nuvem = Nuvem.ativada();
+  const a = p.app || {}, ok = !!a.pid, nuvem = Nuvem.ativada(), esp = ok && (a.espera || (!a.hash && a.dieta && a.dieta.em > (a.publicadoEm || "").slice(0, 10)));
   const falta = [!appTel(p.telefone) && "celular", !p.nascimento && "data de nascimento"].filter(Boolean);
   return `<div class="card fade ap" id="apC"><div class="card-h"><h3>App do paciente</h3>${ok ? `<span class="chip ${a.ativo === false ? "bad" : "ok"}">${a.ativo === false ? "acesso bloqueado" : "acesso liberado"}</span>` : '<span class="chip">não publicado</span>'}</div>
     <div class="ap-g">
       <div><span class="label">Dieta</span><b>${a.dieta ? `${a.dieta.refs.length} refeições · ${fmtDate(a.dieta.em)}` : '<span class="muted">nenhuma importada</span>'}</b><small>${a.dieta?.arquivo ? esc(a.dieta.arquivo) : "PDF do Nutrio ou o seu PDF padronizado"}</small>
         <div class="cc-a"><button class="btn ghost sm" id="apImp">${icon("mais")} ${a.dieta ? "Trocar dieta" : "Importar PDF da dieta"}</button>${a.dieta ? '<button class="btn ghost sm" id="apVer">Ver</button><button class="btn ghost sm danger-t" id="apDel">Excluir dieta</button>' : ""}</div></div>
       <div><span class="label">Recado para o paciente</span><textarea class="ta" id="apRec" rows="3" placeholder="Ex.: Boa semana. Nos próximos dias, foco na proteína do lanche.">${esc(a.rasc ?? a.recado ?? "")}</textarea><div class="cc-a"><button class="btn ghost sm" id="apRecE">${ok ? "Enviar recado" : "Guardar recado"}</button></div></div>
-      <div><span class="label">Publicação</span><b>${ok ? `<span id="apSt">${a.hash && a.hash === appHash(p) ? "No app, em dia" : "Atualizando o app…"}</span>` : '<span class="muted">ainda não publicado</span>'}</b>
+      <div><span class="label">Publicação</span><b>${ok ? `<span id="apSt">${esp ? "Dieta nova ainda não publicada" : a.hash && a.hash === appHash(p) ? "No app, em dia" : "Atualizando o app…"}</span>` : '<span class="muted">ainda não publicado</span>'}</b>
         <small>${falta.length ? `falta ${falta.join(" e ")} no cadastro (é o login do paciente)` : !nuvem ? "ligue a nuvem em Sincronização para publicar" : "login do paciente: celular + data de nascimento"}${ok ? `. Tudo o que você muda aqui chega sozinho ao app. Última atualização: ${fmtDate(a.publicadoEm.slice(0, 10))}` : ""}</small>
-        <div class="cc-a">${ok ? "" : `<button class="btn sm" id="apPub" ${falta.length || !nuvem ? "disabled" : ""}>Publicar no app</button>`}${ok && p.telefone ? `<button class="btn ghost sm" id="apEnv">${icon("whats")} Enviar link</button>` : ""}</div></div>
+        <div class="cc-a">${ok && !esp ? "" : `<button class="btn sm" id="apPub" ${falta.length || !nuvem ? "disabled" : ""}>Publicar no app</button>`}${ok && p.telefone ? `<button class="btn ghost sm" id="apEnv">${icon("whats")} Enviar link</button>` : ""}</div></div>
     </div>
     <div class="ap-s"><div class="card-h" style="margin:0"><span class="label">Orientações que aparecem no app${a.secoes ? "" : " · padrão"}${a.guia ? " · textos personalizados" : ""}</span><button class="btn ghost sm" id="apEdT">Editar textos de ${esc(primeiroNome(p.nome))}</button></div><div>${SECOES_APP.map(([k, l]) => `<label class="ap-ck"><input type="checkbox" data-sec="${k}" ${secoesDe(p).includes(k) ? "checked" : ""}> ${l}</label>`).join("")}</div>${secoesDe(p).includes("alcool") ? `<div class="ap-beb"><span class="label">Bebidas que ${esc(primeiroNome(p.nome))} costuma tomar${a.bebidas ? "" : " · todas"}</span><div>${tiposBebida(guiaDe(p)).map(t => `<label class="ap-ck"><input type="checkbox" data-beb="${esc(t)}" ${!a.bebidas || a.bebidas.includes(t) ? "checked" : ""}> ${esc(t)}</label>`).join("")}</div></div>` : ""}</div>
     ${ok ? `<div class="ap-n"><div class="card-h" style="margin:0"><span class="label">Anotações que ${esc(primeiroNome(p.nome))} enviou pelo app</span><button class="btn ghost sm" id="apLer">Buscar</button></div><div id="apNl" class="muted" style="font-size:13px">Clique em Buscar para ver.</div></div>` : ""}
