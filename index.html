@@ -3035,7 +3035,7 @@ function precisa() {
   for (const p of State.patients) { const n = recadosNovos(p); if (n) add(p, `${N(p)} deixou ${n === 1 ? "um recado" : `${n} recados`} para você no app.`, B(`data-ler="${p.uid}"`, "Ler", "accent")); }
   for (const p of State.patients) {
     const nv = (p.fotos || []).filter(f => f.env).length; if (nv) add(p, `${N(p)} mandou ${nv === 1 ? "uma foto" : `${nv} fotos`} pelo app.`, B(`data-go="${p.id}|fotos"`, "Ver", "accent"), `p|${p.id}|fotos`);
-    const q = fotoPedido(p), n = q?.angs.length; if (q?.c && q.c.data >= H && q.c.data <= addDays(H, 1) && !ENV.v[p.app?.pid]) add(p, `${N(p)} tem consulta online ${dia(q.c.data)}, e ${n === 4 ? "ainda não mandou as fotos" : n === 1 ? "falta 1 foto" : `faltam ${n} fotos`}.`, B(`data-pf="${p.id}"`, `${icon("whats")} Pedir`), `p|${p.id}|fotos`);
+    const q = fotoPedido(p), n = q?.angs.length; if (q?.c && q.c.status !== "realizada" && (q.c.hora ? !passou(q.c) : q.c.data >= H) && q.c.data <= addDays(H, 1) && !ENV.v[p.app?.pid]) add(p, `${N(p)} tem consulta online ${dia(q.c.data)}, e ${n === 4 ? "ainda não mandou as fotos" : n === 1 ? "falta 1 foto" : `faltam ${n} fotos`}.`, B(`data-pf="${p.id}"`, `${icon("whats")} Pedir`), `p|${p.id}|fotos`);
   }
   for (const t of (State.tarefas || []).filter(t => ["atrasada", "hoje"].includes(estadoTarefa(t))).sort(ordemTarefas)) {
     const p = pacDe(t), v = estadoTarefa(t) === "hoje" ? `vence hoje${t.hora ? `, às ${hm(t.hora)}` : ""}` : t.prazo === H ? `venceu hoje, às ${hm(t.hora)}` : `venceu em ${dm(t.prazo)}`;
