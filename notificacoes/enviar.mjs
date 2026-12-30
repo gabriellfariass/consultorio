@@ -4,8 +4,8 @@
 // pac/<pid>/retorno = "AAAA-MM-DDTHH:MM;online;ok" (online ou presencial; ok = confirmada) (sem hora marcada, nada depois do T); a Central atualiza sozinha quando a consulta é marcada, remarcada ou cancelada.
 // O GitHub pula e atrasa agendamentos, então nada depende da hora exata: avisos/<pid> = {a:último aviso de água, r:dia e consulta do último aviso de consulta, s:última pergunta de quarta, f:última refeição avisada, p:último aviso do plano}
 // diz o que já saiu, e cada disparo manda só o que venceu.
-// Avisos do Gabriel (consulta, recado, plano): u/<uid>/av, montado pela Central. Os textos vêm trancados e só o aparelho dele abre; aqui só se veem
-// os horários. avisos/_<uid> = {c:{id: enviado em}, n: hora do último recado avisado}. Das 6h às 22h.
+// Avisos do Gabriel (consulta, tarefa, plano, recado, pedido para remarcar): u/<uid>/av, montado pela Central. Os textos vêm trancados e só o aparelho dele abre; aqui só se veem
+// os horários. avisos/_<uid> = {c:{id: enviado em}, n: hora do último recado avisado, m:{pid: hora do último pedido para remarcar avisado}}. Das 6h às 22h.
 // Leituras pequenas (shallow) de propósito: o plano grátis do Firebase tem limite de download e isto roda muitas vezes por dia.
 // Única senha: FIREBASE_SECRET (segredo do banco, colado pelo Gabriel nos "Secrets" do GitHub).
 // As chaves das notificações (VAPID) são derivadas desse segredo e a pública é publicada em config/vapid.
@@ -64,11 +64,16 @@ for(const[pid,p]of Object.entries(pac))try{if(!p||p.ativo!==true||!p.push)contin
 const tsChave=k=>[...k.slice(0,8)].reduce((n,c)=>n*64+'-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz'.indexOf(c),0);// hora em que o Firebase criou a anotação
 if(hora>=6&&hora<=22)for(const uid of await chaves('u').catch(e=>(erro(e),[])))try{const av=await api(`u/${uid}/av`);if(!av?.push||!av.msg)continue;
   const base=`u/${uid}/av/push`,fila=av.msg.fila||{},f=antes['_'+uid]||{},feitos=Object.fromEntries(Object.entries(f.c||{}).filter(([k])=>fila[k]));
-  const novo=depois['_'+uid]={c:feitos,n:f.n??Math.min(...Object.values(av.push).map(s=>s.em||T)),...(f.p?{p:{...f.p}}:{})};// p: recados avisados antes de um erro, por paciente
+  const novo=depois['_'+uid]={c:feitos,n:f.n??Math.min(...Object.values(av.push).map(s=>s.em||T)),...(f.p?{p:{...f.p}}:{}),m:{...f.m}};// p: recados avisados antes de um erro, por paciente
   for(const[k,q]of Object.entries(fila))if(!feitos[k]&&T>=q.de&&T<q.ate&&await enviar(av.push,base,{k,iv:q.iv,ct:q.ct},'gabriel fila',Math.ceil((q.ate-T)/1000),'high'))feitos[k]=T;
   let ult=novo.n,falhou=false;for(const[pid,q]of Object.entries(av.msg.nomes||{}))try{const t=Math.max(0,...(await chaves(`pac/${pid}/notas`)).map(tsChave)),ja=Math.max(novo.n,novo.p?.[pid]||0);if(t<=ja){ult=Math.max(ult,novo.p?.[pid]||0);continue}
     if(await enviar(av.push,base,{k:'r'+pid.slice(0,8),iv:q.iv,ct:q.ct},'gabriel recado',86400)){ult=Math.max(ult,t);(novo.p??={})[pid]=t}else falhou=true}catch(e){falhou=true;erro(e)}
-  if(!falhou){novo.n=ult;delete novo.p}}catch(e){erro(e)}
+  if(!falhou){novo.n=ult;delete novo.p}
+  // só pedido das últimas 24 h, de quem tem acesso e cuja consulta ainda está no horário antigo
+  const desde=Math.max(T-864e5,Math.min(...Object.values(av.push).map(s=>s.em||T)));
+  for(const[pid,q]of Object.entries(av.msg.remarca||{}))try{const p=pac[pid];if(p?.ativo!==true||!p.retorno)continue;const cf=await api(`pac/${pid}/conf`);
+    if(cf?.s!=='remarcar'||cf.em<=Math.max(desde,novo.m[pid]||0)||p.retorno.split(';')[0]!==cf.c)continue;
+    if(await enviar(av.push,base,{k:'m'+pid.slice(0,8),iv:q.iv,ct:q.ct,...(cf.n?{n:cf.n}:{})},'gabriel remarcar',86400,'high'))novo.m[pid]=cf.em}catch(e){erro(e)}}catch(e){erro(e)}
 if(!DRY)for(let i=0;;i++)try{await api('avisos',{method:'PUT',body:JSON.stringify(depois)});break}catch(e){if(i>4)throw e;await new Promise(r=>setTimeout(r,2000*2**i))}
 console.log(`hora ${hora}h · enviados ${env} · inscrições vencidas removidas ${rem}`);if(DRY)console.log(log.join('\n'));
 if(erros)process.exitCode=1;
