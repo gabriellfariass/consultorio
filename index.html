@@ -856,7 +856,7 @@ h1,h2,h3{letter-spacing:-.025em}
 /* ===== fotos de evolução ===== */
 .fsobe{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap}.fsobe>div{flex:1 1 280px}.fsobe p{margin:4px 0 0}.fsobe .field{margin:0}
 .fbts,.fctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.fctl{justify-content:space-between;margin:4px 0 16px}.fctl .seg,.fap .seg{max-width:100%;overflow-x:auto;scrollbar-width:none}.fctl .seg button,.fap .seg button{flex:none;min-height:38px}.fbaixo{margin:16px 0 0}.fnota{margin:14px 0 0;text-align:center}
-.fmes{display:flex;gap:6px;flex-wrap:wrap}.fmes button{border:1px solid var(--line2);background:none;color:var(--muted);border-radius:999px;min-height:38px;padding:6px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.fmes .on{border-color:var(--olive);background:var(--card2);color:var(--text)}
+.fmes{display:flex;gap:6px;flex-wrap:wrap}.fmes button{border:1px solid var(--line2);background:none;color:var(--muted);border-radius:999px;min-height:38px;padding:6px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.fmes :disabled{opacity:.6;border-style:dashed;cursor:default}.fhist>p.muted:last-child{margin:0}.fmes .on{border-color:var(--olive);background:var(--card2);color:var(--text)}
 .fc-lado{--alt:min(66vh,720px);display:flex;justify-content:center;gap:10px}.fc-lado figure{margin:0;min-width:0;width:min(calc((100% - (var(--n) - 1)*10px)/var(--n)),calc(var(--alt)*var(--r)))}
 .fc-um{--alt:min(66vh,720px);width:min(100%,calc(var(--alt)*var(--r)));margin:0 auto}.fc-2{display:flex;justify-content:space-between;gap:12px}.fc-2 .fleg{flex:1}.fc-2 .fleg:last-child{justify-content:flex-end}
 .fq{position:relative;overflow:hidden;width:100%;border-radius:16px;background:#0c0f08;user-select:none;-webkit-user-select:none}.fq img{position:absolute;left:0;width:100%;max-width:none;pointer-events:none}.fq img:not([src]){visibility:hidden}
@@ -3748,7 +3748,7 @@ function appDados(p) {
       if (S.includes("alcool")) Object.assign(g, { alcool_intro: G.alcool_intro, alcool: [...(G.alcool || []), ...(G.alcool_tipos || []).filter(([t]) => !a.bebidas || a.bebidas.includes(tipoBeb(t)))], dose: G.dose });
       return g; })(),
     ...(evs.length ? { evol: { datas: evs.map(e => e.data.slice(8, 10) + "/" + e.data.slice(5, 7) + "/" + e.data.slice(0, 4)), peso: evs.map(e => r1(e.peso)), gord: evs.map(e => r1(e.gordura)), magra: evs.map(e => r1(e.massaMagra)), cint: evs.map(e => r1(e.cintura)) } } : {}),
-    ...(p.fotos?.some(f => f.app === a.pid) ? { fotos: fotoMeses(p).map(m => ({ n: m.n, d: m.data, m: fotoMedidas(p, m.data), f: Object.fromEntries(Object.entries(m.f).filter(([, f]) => f.app === a.pid).map(([k, f]) => [k, [f.id, f.y0, f.y1]])) })) } : {}),
+    ...(p.fotos?.some(f => f.app === a.pid) ? { fotos: fotoMeses(p, true).map(m => ({ n: m.n, d: m.data, m: fotoMedidas(p, m.data), f: Object.fromEntries(Object.entries(m.f).filter(([, f]) => f.app === a.pid).map(([k, f]) => [k, [f.id, f.y0, f.y1]])) })) } : {}),
   };
 }
 /* chave do login que está publicado (o cadastro pode ter mudado depois) */
@@ -4494,10 +4494,12 @@ const Fotos = {
   limpar() { this.limparCam(); document.querySelector(".fap")?.remove(); for (const u of Object.values(this.url)) u.then(URL.revokeObjectURL, () => {}); this.url = {}; this.est = {}; },
 };
 
-/* consultas com fotos, da mais antiga para a mais nova: a 1ª é o mês 1 */
-const fotoMeses = p => { // ordem fixa (a lista vem em ordens diferentes em cada aparelho, e isto entra no appHash); dois do mesmo ângulo: vale a mais nova
+/* consultas, da mais antiga para a mais nova: a 1ª é o mês 1. Quem consultou e ficou sem foto (há mais de 3 dias) conta o mês e só aparece com todos */
+const fotoMeses = (p, todos) => { // ordem fixa (a lista vem em ordens diferentes em cada aparelho, e isto entra no appHash); dois do mesmo ângulo: vale a mais nova
   const F = [...(p.fotos || [])].sort((a, b) => (a.id < b.id ? 1 : -1));
-  return [...new Set(F.map(f => f.data))].sort().map((data, i) => ({ n: i + 1, data, f: Object.fromEntries(Object.keys(ANG).map(a => [a, F.find(f => f.data === data && f.ang === a)]).filter(x => x[1])) }));
+  const dias = [...new Set(F.map(f => f.data))], sem = [...(p.avaliacoes || []), ...(p.consultas || []).filter(c => c.status === "realizada")].map(x => x.data).filter(d => d && d < addDays(hoje(), -3)).sort();
+  if (dias.length) for (const d of sem) if (!dias.some(x => Math.abs(diffDays(x, d)) <= 10)) dias.push(d);
+  return dias.sort().map((data, i) => ({ n: i + 1, data, f: Object.fromEntries(Object.keys(ANG).map(a => [a, F.find(f => f.data === data && f.ang === a)]).filter(x => x[1])) })).filter(m => todos || Object.keys(m.f).length);
 };
 /* medidas da avaliação daquele mês: a mais próxima da data, até 15 dias. Sem avaliação, sem número */
 function fotoMedidas(p, data) {
@@ -4523,10 +4525,10 @@ function fotoCompara(p) {
   return `<div class="fc-lado" style="--n:${s.length};--r:${FL / h}">${s.map((m, i) => `<figure><div class="fq" ${q}>${img(m, fs[i])}</div><figcaption class="fleg">${fotoLeg(p, m)}</figcaption></figure>`).join("")}</div>`;
 }
 function fotoControles(p) {
-  const { e, ms, com, s } = fotoSel(p);
+  const { e, ms, com, s } = fotoSel(p), todos = fotoMeses(p, true);
   return { ang: `<div class="seg">${Object.entries(ANG).filter(([a]) => ms.some(m => m.f[a])).map(([a, t]) => `<button data-fa="${a}" class="${a === e.ang ? "on" : ""}">${t.replace("Lado ", "L. ")}</button>`).join("")}</div>`,
     ver: com.length > 1 ? `<div class="seg"><button data-fv="lado" class="${e.ver === "lado" ? "on" : ""}">Lado a lado</button><button data-fv="arrastar" class="${e.ver === "lado" ? "" : "on"}">Arrastar</button></div>` : "",
-    meses: com.length > 2 ? `<div class="fmes">${com.map(m => `<button data-fm="${m.data}" class="${s.includes(m) ? "on" : ""}" aria-pressed="${s.includes(m)}" title="${fmtDate(m.data)}">Mês ${m.n}</button>`).join("")}</div>` : "" };
+    meses: com.length > 1 && todos.length > 2 ? `<div class="fmes">${todos.map(m => !m.f[e.ang] ? `<button disabled title="${fmtDate(m.data)}">Mês ${m.n}: sem foto</button>` : `<button data-fm="${m.data}" class="${s.includes(m) ? "on" : ""}" aria-pressed="${s.includes(m)}" title="${fmtDate(m.data)}">Mês ${m.n}</button>`).join("")}</div>` : "" };
 }
 function fotoLigar(raiz, p, pinta) {
   const e = fotoEst(p);
@@ -4689,7 +4691,7 @@ function abaFotos(T, p) {
       <div class="fctl">${c.ang}${c.ver}</div>${fotoCompara(p)}
       ${com.length < 2 ? `<p class="muted fnota">Em espera: o comparativo de ${ANG[e.ang].toLowerCase()} aparece quando houver fotos de outra consulta.</p>` : `${cortada.length ? `<p class="muted fnota">Pés fora da foto no mês ${cortada.join(" e ")}: o corte de todas vai até onde dá para comparar.</p>` : ""}
       <div class="fctl fbaixo">${c.meses || "<span></span>"}<label class="check"><input type="checkbox" id="fLuz" ${e.luz ? "checked" : ""}> Igualar a luz</label></div>`}</div>
-    <div class="card fade" style="margin-top:16px"><h3>Todas as fotos</h3>${ms.slice().reverse().map(m => `<div class="fhist"><div><b>Mês ${m.n}</b><small class="muted">${fmtDate(m.data)}</small></div><div>${Object.keys(ANG).map(a => m.f[a] ? `<button class="fmini" data-fe="${m.f[a].id}" aria-label="${ANG[a]} do mês ${m.n}: corrigir ou apagar"><img data-foto="${m.f[a].id}" alt=""><small>${ANG[a]}</small>${!m.f[a].l || m.f[a].luz < 55 ? `<em>${m.f[a].l ? "escura" : "pés fora"}</em>` : ""}</button>` : `<span class="fmini falta"><i>falta</i><small>${ANG[a]}</small></span>`).join("")}</div></div>`).join("")}</div>`}`;
+    <div class="card fade" style="margin-top:16px"><h3>Todas as fotos</h3>${fotoMeses(p, true).reverse().map(m => !Object.keys(m.f).length ? `<div class="fhist"><div><b>Mês ${m.n}</b><small class="muted">${fmtDate(m.data)}</small></div><p class="muted">Sem foto</p></div>` : `<div class="fhist"><div><b>Mês ${m.n}</b><small class="muted">${fmtDate(m.data)}</small></div><div>${Object.keys(ANG).map(a => m.f[a] ? `<button class="fmini" data-fe="${m.f[a].id}" aria-label="${ANG[a]} do mês ${m.n}: corrigir ou apagar"><img data-foto="${m.f[a].id}" alt=""><small>${ANG[a]}</small>${!m.f[a].l || m.f[a].luz < 55 ? `<em>${m.f[a].l ? "escura" : "pés fora"}</em>` : ""}</button>` : `<span class="fmini falta"><i>falta</i><small>${ANG[a]}</small></span>`).join("")}</div></div>`).join("")}</div>`}`;
   fotoLigar(T, p, pinta);
   $("#fDia", T).onchange = ev => (e.dia = ev.target.value || hoje());
   const dia = () => $("#fDia", T).value || hoje();
