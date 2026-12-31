@@ -1617,12 +1617,56 @@ function recoverScreen() {
 const LOCK_MIN = 60; let idleTimer;
 function armIdle() { Sessao.renovar(); clearTimeout(idleTimer); idleTimer = setTimeout(lockNow, LOCK_MIN * 60000); }
 ["mousemove", "keydown", "click", "scroll", "touchstart"].forEach(ev => addEventListener(ev, () => Store.master && armIdle(), { passive: true }));
-function lockNow() { Fotos.limpar(); const l = Sessao.limpar(); Nuvem.parar(); Store.lock(); State.patients = []; clearTimeout(idleTimer); l.then(loginScreen); }
+function lockNow() { Fotos.limpar(); const l = Sessao.limpar(); Nuvem.parar(); Store.lock(); State.patients = []; clearTimeout(idleTimer); Aba.soltar(); l.then(loginScreen); }
 
 /* ---------- estrutura do app ---------- */
 const State = { patients: [], view: "painel", param: null };
 
+/* uma aba por vez: cada aba grava a ficha inteira, e uma cópia velha apagaria o que a outra acabou de salvar.
+   Quem está aberta segura a trava "gf-central"; a aba nova pede a vez, e a antiga termina de salvar e solta.
+   shortcut: navegador sem navigator.locks (Safari antes do 15.4) segue sem a proteção */
+const Aba = {
+  solta: null, canal: window.BroadcastChannel ? new BroadcastChannel("gf-central") : null,
+  segurar(op) { // resolve true quando a trava é desta aba
+    return new Promise((ok, erro) => navigator.locks.request("gf-central", op, l => {
+      if (!l) return ok(false);
+      return new Promise(fim => { this.solta = fim; ok(true); });
+    }).catch(e => { if (this.solta) this.sair(); else erro(e); })); // tomada à força por outra aba
+  },
+  async entrar() { return !navigator.locks || !!this.solta || this.segurar({ ifAvailable: true }); },
+  soltar() { this.solta?.(); this.solta = null; },
+  ocupada: () => State.view === "avaliacao" || !!document.querySelector(".modal-bg,.fcam"),
+  sair() { this.solta = null; Fotos.limpar(); Nuvem.parar(); Store.lock(); State.patients = []; State.view = "painel"; clearTimeout(idleTimer); document.querySelectorAll(".modal-bg").forEach(m => m.remove()); this.tela(); },
+  async ceder(forcar) {
+    if (!this.solta || this.cedendo) return;
+    if (this.ocupada() && !forcar) return this.canal.postMessage("ocupada");
+    this.cedendo = true; this.canal.postMessage("espere"); const fim = this.solta;
+    try { await new Promise(r => setTimeout(r, 1200)); await Fotos.corte; await Nuvem._proc; await Store._fila; } catch {} // o que se digita salva sozinho em 1 s
+    this.cedendo = false; if (this.solta !== fim) return;
+    this.sair(); fim();
+  },
+  tela() {
+    Store.lock(); clearTimeout(idleTimer);
+    gate(`<h1>Central aberta em outra aba</h1><p class="sub" id="abT">Para não perder dados, ela funciona em uma aba por vez.</p><button class="btn block" id="abA">Usar nesta aba</button>`);
+    const b = $("#abA"); let forcar = false;
+    b.onclick = async () => {
+      b.disabled = true; b.textContent = "Trocando…"; let t; const quer = new AbortController();
+      const resp = ev => {
+        if (ev.data === "espere") { clearTimeout(t); t = setTimeout(() => quer.abort(), 60000); }
+        if (ev.data === "ocupada" && b.isConnected) { clearTimeout(t); quer.abort("ocupada"); forcar = true; b.disabled = false; b.textContent = "Usar nesta aba mesmo assim"; $("#abT").textContent = "Na outra aba há uma tela aberta que pode não ter sido salva. Salve lá antes, ou continue e perca o que falta."; }
+      };
+      this.canal?.addEventListener("message", resp); t = setTimeout(() => quer.abort(), 4000); // sem resposta: a outra aba travou ou está congelada
+      const minha = this.segurar({ signal: quer.signal }).catch(() => quer.signal.reason === "ocupada" ? false : this.segurar({ steal: true }));
+      this.canal?.postMessage(forcar ? "sai-ja" : "sai");
+      const ok = await minha; clearTimeout(t); this.canal?.removeEventListener("message", resp);
+      if (ok) loginScreen();
+    };
+  },
+};
+Aba.canal?.addEventListener("message", ev => { if (ev.data === "sai" || ev.data === "sai-ja") Aba.ceder(ev.data === "sai-ja"); });
+
 async function enterApp(senha) {
+  if (!(await Aba.entrar())) return Aba.tela();
   State.patients = await Store.listPatients();
   State.config = await Store.loadConfig();
   State.tarefas = await Store.loadTasks();
