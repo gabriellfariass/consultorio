@@ -484,22 +484,27 @@ function buscaR(){const q=semAc($('#bq').value.trim()),a=[];
 function confete(n){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;navigator.vibrate?.(12);
   for(let i=0;i<n;i++){const e=document.createElement('i'),g=Math.random()*6.28,d=60+Math.random()*130;e.className='conf';e.style.cssText=`left:50%;top:38%;background:${['#C9DB5A','#F6F6F4','#9A9A9C','#A9BC36'][i%4]}`;document.body.append(e);
     e.animate([{transform:'scale(1)',opacity:1},{transform:`translate(${Math.cos(g)*d}px,${Math.sin(g)*d+70}px) rotate(${g*200}deg) scale(.6)`,opacity:0}],{duration:800+Math.random()*500,easing:'cubic-bezier(.1,.8,.3,1)'}).onfinish=()=>e.remove()}}
-/* avisos ao abrir o app, um por vez, o mais importante primeiro: consulta (2 dias antes, véspera e dia), recado novo, plano perto de vencer, pergunta de quarta e pedido dos lembretes.
-   Os três últimos só se nada mais apareceu no dia. O fechado fica em gfp-a-avisos = {c:dia+consulta, r:recado, p:vencimento, d:último dia em que apareceu algo} */
+/* avisos ao abrir o app, um por vez, o mais importante primeiro: consulta (2 dias antes, véspera e dia), recado novo, plano perto de vencer, convite dos lembretes e pergunta de quarta.
+   Os três últimos só se nada mais apareceu no dia. O fechado fica em gfp-a-avisos = {c:dia+consulta, r:recado, p:vencimento, l:convite dos lembretes, d:último dia em que apareceu algo} */
 let AVS=null;
-const CONVITES=[['ative os lembretes','Para não perder o horário da consulta. Leva um toque.'],['lembretes no celular','Refeições, água e consultas. Você escolhe quais quer receber.'],['sua consulta, sem esquecer','Ative os lembretes e receba um aviso 2 dias antes e no dia.']];
+/* convite das notificações: uma vez por semana (gfp-a-avisos.l = último dia em que foi fechado), só para quem não ativou */
+const conviteH=t=>`<p class="small" style="margin-bottom:6px">${t}</p>${[['Consultas','2 dias antes e no dia, para você não perder o horário.'],['Água e refeições','Nos horários da sua rotina, para ajudar a manter o plano.'],['Vencimento do plano','3 dias antes, para você renovar com calma.']].map((x,i)=>`<div class="passo"${i?'':' style="border-top:0"'}><span class="nn">✓</span><div><b>${x[0]}</b><span>${x[1]}</span></div></div>`).join('')}<p class="small" style="margin-top:8px">Você escolhe o que quer receber e pode desligar quando quiser.</p>`;
 const bt=(t,f,k='sec')=>`<button class="btn ${k}" onclick="${f}">${t}</button>`,rcChave=()=>{const r=DADOS.recado;return r?.texto?(r.data||'')+' '+r.texto:''};
 function avisar(){setTimeout(()=>{if(!S||!DADOS||document.querySelector('#guia.on,#folha.on,#anotar.on,#bq:focus'))return;
   const v=leL('gfp-a-avisos',{}),h=hojeISO(),d=diasConsulta(),c=h+' '+DADOS.retorno+' '+DADOS.mod,r=rcChave(),q=quartaApp(),cf=NO?.conf;
-  const mostra=(t,corpo,bts,m)=>{abre(`<div class="row" style="margin:5px 0 8px"><h2 class="h sp" style="font-size:23px">${t}</h2><button class="ib" style="background:var(--card2);margin-right:-4px" aria-label="Fechar" onclick="fecha()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${corpo}<div style="display:grid;gap:8px;margin-top:16px">${bts}</div>`);AVS={...v,...m,d:h}};
+  const mostra=(t,corpo,bts,m)=>{abre(`<div class="row" style="margin:5px 0 8px"><h2 class="h sp" style="font-size:23px">${t}</h2><button class="ib" style="background:var(--card2);margin-right:-4px" aria-label="Fechar" onclick="fecha()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${corpo}<div style="display:grid;gap:8px;margin-top:16px">${bts}</div>`);AVS={...v,d:h,...m}};
   if(d!=null&&DADOS.ok&&cf?.s==='remarcar'&&cf.n===DADOS.cons&&v.n!==cf.n)return mostra('novo horário confirmado',consultaH(),bt('Entendi','fecha()','l'),{n:cf.n,c});
   if(d!=null&&d<=2&&c!==v.c)return mostra(['é hoje','é amanhã','consulta em 2 dias'][d],consultaH(),confirmado()||pediuRemarcar()||!DADOS.cons?(entrarH()||bt('Entendi','fecha()','l')):bt('Confirmar presença',"responde('ok')",'l')+bt('Preciso remarcar','remarcar()'),{c});
   if(r&&r!==v.r)return mostra('chegou recado',recadoH(),bt('Entendi','fecha()','l'),{r});
   if(v.d===h)return;
   const pl=planoApp();if(pl&&pl.k!==v.p)return mostra(pl.d?`seu plano vence em ${pl.d} dia${pl.d>1?'s':''}`:'seu plano vence hoje','<p class="small">Para continuar o acompanhamento, fale comigo sobre a renovação.</p>',bt('Falar com o Gabriel',"renovar()",'l')+bt('Entendi','fecha()'),{p:pl.k});
-  if(q)return mostra('como foi a dieta nesta semana?',semanaH(),semanaB(),{});
-  const cv=CONVITES[Math.floor(Date.parse(h)/864e5)%CONVITES.length];
-  if(PODE()?!LIGADO():IOS&&!INSTALADO())PODE()?mostra(cv[0],`<p class="small">${cv[1]}</p>`,bt('Ativar lembretes','fecha();ativarAvisos()','l')+bt('Hoje não','fecha()'),{}):mostra('instale o app na tela inicial','<p class="small">Fica mais fácil de abrir, e é pelo ícone que os lembretes funcionam no iPhone.</p>',bt('Ver como faz','fecha();abrirGuia(0)','l')+bt('Hoje não','fecha()'),{})},500)}
+  /* antes da pergunta de quarta e sem gastar a vez dela (d fica como estava): ela aparece ao abrir de novo */
+  if(!v.l||Math.abs(new Date(h)-new Date(v.l))>=7*864e5){
+  const nao=bt('Agora não','fecha()'),l={l:h,d:v.d};
+  if(!PODE()){if(IOS&&!INSTALADO())return mostra('instale o app na tela inicial',conviteH('No iPhone, os lembretes só funcionam pelo ícone do app. Com ele instalado, você recebe:'),bt('Ver como faz','fecha();abrirGuia(0)','l')+nao,l)}
+  else if(Notification.permission==='denied')return mostra('libere os lembretes',conviteH('As notificações deste app estão bloqueadas no seu celular. Com elas liberadas, você recebe:'),bt('Ver como liberar','fecha();ativarAvisos()','l')+nao,l);
+  else if(!LIGADO()&&!INSC)return mostra('ative os lembretes',conviteH('Sem as notificações, o app não consegue avisar você. Com elas ativadas, você recebe:'),bt('Ativar com um toque','fecha();ativarAvisos()','l')+nao,l)}
+  if(q)return mostra('como foi a dieta nesta semana?',semanaH(),semanaB(),{});},500)}
 /* pac/<pid>/vence = "AAAA-MM-DD;7" (vencimento; dias de antecedência), gravado pela Central. Aparece uma vez antes e uma no dia */
 /* tocou em falar sobre a renovação: a Central não manda mais o aviso pelo WhatsApp */
 function renovar(){const v=(NO?.vence||'').split(';')[0];fecha();if(v)grava('renova',{v});zap('Oi, Gabriel! Quero falar sobre a renovação do meu plano. ')}
@@ -855,7 +860,7 @@ function abrirGuia(p){const g=$('#guia');g.classList.add('on');const IOS=GIOS;
   const so=p===1&&INSTALADO(),fim=p===telasG.length-1;
   g.innerHTML=telasG[p]+(so?'<div style="height:10px"></div>':`<div class="dots">${telasG.map((_,i)=>`<i class="${i===p?'on':''}"></i>`).join('')}</div>`)+`<div style="display:grid;gap:10px">${fim?'':`<button class="btn sec" onclick="abrirGuia(${p+1})">Próximo</button>`}<button class="btn sec" onclick="fechaGuia()">${so?'Agora não':fim?'Começar':'Pular'}</button></div>`;g.scrollTop=0}
 function IOSG(v){GIOS=v;abrirGuia(0)}
-function fechaGuia(){$('#guia').classList.remove('on');localStorage.setItem('gfp-guia','1');localStorage.setItem('gfp-a-avisos',JSON.stringify({...leL('gfp-a-avisos',{}),d:hojeISO()}));avisar()}
+function fechaGuia(){$('#guia').classList.remove('on');localStorage.setItem('gfp-guia','1');localStorage.setItem('gfp-a-avisos',JSON.stringify({...leL('gfp-a-avisos',{}),l:hojeISO(),d:hojeISO()}));avisar()}
 async function instalar(){if(!PROMPT)return;PROMPT.prompt();await PROMPT.userChoice;PROMPT=null;abrirGuia(1)}
 
 /* ---------- notificações ---------- */
