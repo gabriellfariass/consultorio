@@ -4545,13 +4545,12 @@ const fotoMeses = (p, todos) => { // ordem fixa (a lista vem em ordens diferente
   if (dias.length) for (const d of sem) if (!dias.some(x => Math.abs(diffDays(x, d)) <= 10)) dias.push(d);
   return dias.sort().map((data, i) => ({ n: i + 1, data, f: Object.fromEntries(Object.keys(ANG).map(a => [a, F.find(f => f.data === data && f.ang === a)]).filter(x => x[1])) })).filter(m => todos || Object.keys(m.f).length);
 };
-/* medidas da avaliação daquele mês: a mais próxima da data, até 15 dias. Sem avaliação, sem número */
+/* medidas da avaliação daquele mês: cada uma da avaliação mais próxima que a tenha, até 15 dias. Sem medida, um traço */
 function fotoMedidas(p, data) {
-  const dias = a => Math.abs(dt(a.data) - dt(data)) / 864e5, a = [...(p.avaliacoes || [])].sort((x, y) => dias(x) - dias(y))[0];
-  if (!a || dias(a) > 15) return [];
-  const r = Calc.tudo(a, p), v = x => x == null || !isFinite(x) ? null : Math.round(x * 10) / 10; return [v(r.gordura), v(r.peso), v(r.cintura)];
+  const dias = a => Math.abs(dt(a.data) - dt(data)) / 864e5, rs = (p.avaliacoes || []).filter(a => dias(a) <= 15).sort((x, y) => dias(x) - dias(y)).map(a => Calc.tudo(a, p));
+  return ["gordura", "peso", "cintura"].map(k => { const x = rs.map(r => r[k]).find(x => x != null && isFinite(x) && x > 0); return x == null ? null : Math.round(x * 10) / 10; });
 }
-const fotoLeg = (p, m) => { const [g, k, c] = fotoMedidas(p, m.data); return `<b>Mês ${m.n}</b>${[["Gordura", g, "%"], ["Peso", k, " kg"], ["Cintura", c, " cm"]].filter(x => x[1] != null).map(([t, v, u]) => `<span>${t} <strong>${fmt(v, 1)}${u}</strong></span>`).join("")}`; };
+const fotoLeg = (p, m) => { const [g, k, c] = fotoMedidas(p, m.data); return `<b>Mês ${m.n}</b>${[["Peso", k, " kg"], ["Gordura", g, "%"], ["Cintura", c, " cm"]].map(([t, v, u]) => `<span>${t} <strong>${v == null ? "—" : fmt(v, 1) + u}</strong></span>`).join("")}`; };
 const fotoEst = p => Fotos.est[p.id] ||= { ang: "f", ver: "lado", sel: null, luz: false };
 function fotoSel(p) {
   const e = fotoEst(p), ms = fotoMeses(p); if (!ms.some(m => m.f[e.ang])) e.ang = Object.keys(ANG).find(a => ms.some(m => m.f[a])) || "f";
@@ -4718,7 +4717,7 @@ async function fotoImagem(p) {
   for (const [i, m] of s.entries()) { const im = new Image(); im.src = await Fotos.abrir(p, fs[i]); await im.decode();
     x.save(); x.beginPath(); x.roundRect(X, 140, w, alt, 18); x.clip(); x.drawImage(im, 0, y0, FL, h, X, 140, w, alt); x.restore();
     const [g, k, ci] = fotoMedidas(p, m.data); x.fillStyle = "#C3CF6A"; x.font = "700 28px Inter,sans-serif"; x.fillText("Mês " + m.n, X + w / 2, 140 + alt + 42);
-    x.fillStyle = "#F2EFE6"; x.font = "500 20px Inter,sans-serif"; x.fillText([g != null && fmt(g, 1) + "% gordura", k != null && fmt(k, 1) + " kg", ci != null && "cintura " + fmt(ci, 1) + " cm"].filter(Boolean).join(" · "), X + w / 2, 140 + alt + 74, w); X += w + 16; }
+    x.fillStyle = "#F2EFE6"; x.font = "500 20px Inter,sans-serif"; x.fillText([k != null && fmt(k, 1) + " kg", g != null && fmt(g, 1) + "% gordura", ci != null && "cintura " + fmt(ci, 1) + " cm"].filter(Boolean).join(" · "), X + w / 2, 140 + alt + 74, w); X += w + 16; }
   c.toBlob(b => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${p.nome} - ${ANG[e.ang]}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast("Imagem salva nos downloads."); });
 }
 
