@@ -157,7 +157,7 @@ table.t{width:100%;border-collapse:collapse}
 table.t th{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
 table.t td{padding:12px;border-bottom:1px solid var(--line)}
 table.t tr:last-child td{border-bottom:0}
-.ct .chip b{font-size:13px;font-variant-numeric:tabular-nums}.ct-n{display:block;margin-top:3px;font-size:11px;color:var(--muted)}
+.ct[data-uso] .chip+.chip{margin-top:4px}.ct .chip b{font-size:13px;font-variant-numeric:tabular-nums}.ct-n{display:block;margin-top:3px;font-size:11px;color:var(--muted)}
 table.t tr.click{cursor:pointer;transition:background .12s} table.t tr.click:hover td{background:var(--card2)}
 td.r,th.r{text-align:right}
 .toolbar{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
@@ -453,7 +453,7 @@ table.t tr.tot td{font-weight:800;border-top:1px solid var(--line2)}
 
 /* ---------- tablet (e janelas médias): menu lateral fino ---------- */
 @media (max-width:1180px) and (min-width:701px){
-  .view-pacientes table.t :is(th,td):nth-child(2){display:none}.view-pacientes table.t :is(th,td){padding-left:7px;padding-right:7px}.view-pacientes .card{overflow-x:auto;padding-left:14px;padding-right:14px}.view-pacientes table.t .chip{font-size:11px;padding:3px 8px}
+  .view-pacientes table.t :is(th,td):nth-child(2){display:none}.view-pacientes table.t :is(th,td){padding-left:5px;padding-right:5px}.view-pacientes .card{overflow-x:auto;padding-left:10px;padding-right:10px}.view-pacientes .who .av{display:none}.view-pacientes table.t .chip{font-size:10.5px;padding:3px 7px}
   .app{grid-template-columns:84px 1fr}
   .side{padding:18px 10px;margin:12px 0 12px 12px;border-radius:24px}
   .brand{padding:2px 0 22px;justify-content:center}
@@ -580,7 +580,7 @@ table.t tr.tot td{font-weight:800;border-top:1px solid var(--line2)}
   .view-pacientes .who b,.view-pacientes .who small{overflow-wrap:anywhere}
   .view-pacientes table.t .chip{font-size:10.5px;padding:3px 8px}
   .view-pacientes table.t td:nth-child(4){display:block;padding-top:3px;text-align:right}
-  .view-pacientes table.t td:nth-child(7){display:block;grid-column:1/-1;padding-top:0}.view-pacientes table.t td:nth-child(7) .ct{display:flex;align-items:center;gap:8px;font-size:12px}.view-pacientes table.t td:nth-child(7) .ct-n{margin:0}
+  .view-pacientes table.t td:nth-child(7){display:block;grid-column:1/-1;padding-top:0}.view-pacientes table.t td:nth-child(7) .ct{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:12px}.view-pacientes table.t td:nth-child(7) .ct :is(.ct-n,.chip){margin:0}
   .tf{gap:10px;padding:12px 14px}.tf .acts{display:none}.tf .tt b{font-size:14.5px}.tf .cd{padding:4px 9px;font-size:11.5px}
   .tf-new{grid-template-columns:1fr 1fr!important}.tf-new>:first-child{grid-column:span 2}
   .mais .tema span{display:inline}
@@ -1820,7 +1820,7 @@ const VIEWS = {
       <div class="fil" id="fil" role="group" aria-label="Filtrar"></div><div class="card" id="list"></div>`;
     const L = $("#list", el), ativo = p => p.plano?.status === "ativo", H = hoje();
     const filtros = () => { const qd = quadroMes(H.slice(0, 7), H), falta = [...qd.sem, ...qd.marc].map(x => x.p);
-      return [["todos", "Todos", () => State.patients], ["uso", "Usam o app", () => appUso().sim], ["nuso", "Ainda não usam o app", () => appUso().nao], ["falta", "Falta consultar no mês", () => falta], ["sem", "Sem consulta marcada", () => State.patients.filter(p => ativo(p) && !proxima(p))], ["venc", "Plano vencendo", () => State.patients.filter(p => planoInfo(p)?.alerta)],
+      return [["todos", "Todos", () => State.patients], ["uso", "Usam o app", () => appUso().sim], ["nuso", "Ainda não usam o app", () => appUso().nao], ["not", "Notificações ativas", () => appUso().sim.filter(p => p.app.notif)], ["nnot", "Sem notificações", () => appUso().sim.filter(p => !p.app.notif)], ["falta", "Falta consultar no mês", () => falta], ["sem", "Sem consulta marcada", () => State.patients.filter(p => ativo(p) && !proxima(p))], ["venc", "Plano vencendo", () => State.patients.filter(p => planoInfo(p)?.alerta)],
         ["app", "Atenção no app", () => State.patients.filter(p => ativo(p) && p.app?.pid && (semMarcar(p) || USO.d[p.app.pid]?.acessou === false || (USO.d[p.app.pid] && !p.app.notif)))], ["cad", "Cadastro incompleto", () => State.patients.filter(p => faltaDados(p).length)]]; };
     const pintaF = () => { $("#fil", el).innerHTML = filtros().map(([k, l, g]) => { const n = g().length; return n || k === "todos" || k === f ? `<button data-f="${k}" aria-pressed="${k === f}" class="${k === f ? "on" : ""}">${l} <b>${n}</b></button>` : ""; }).join("");
       $("#fil", el).querySelectorAll("[data-f]").forEach(b => (b.onclick = () => { f = b.dataset.f; State.param = { f }; pintaF(); draw(); })); };
@@ -1833,7 +1833,7 @@ const VIEWS = {
       L.querySelectorAll("tr[data-id]").forEach(r => (r.onclick = e => { if (!e.target.closest("button")) go("paciente", f === "nuso" ? { id: r.dataset.id, tab: "app" } : r.dataset.id); }));
       L.querySelectorAll("[data-qm]").forEach(b => (b.onclick = () => consultaForm({ data: H }, State.patients.find(x => x.id === b.dataset.qm))));
     };
-    L._filtros = () => { pintaF(); if (["app", "uso", "nuso"].includes(f)) draw(); };
+    L._filtros = () => { pintaF(); if (["app", "uso", "nuso", "not", "nnot"].includes(f)) draw(); };
     $("#q", el).oninput = draw; $("#np", el).onclick = () => patientForm(); pintaF(); draw(); usoLer();
   },
 
@@ -3976,7 +3976,7 @@ const diasTxt = n => n <= 0 ? "hoje" : n === 1 ? "ontem" : `há ${n} dias`;
 function chipUso(p) {
   if (!p.app?.pid) return '<span class="muted">app não publicado</span>';
   const u = USO.d[p.app.pid]; if (!u) return `<span class="muted">${Nuvem.ativada() ? "app: verificando…" : "app: ligue a nuvem"}</span>`;
-  return u.acessou ? `<span class="chip ok">acessou o app</span>${p.app.notif ? "" : '<small class="ct-n">sem notificações</small>'}${u.visto ? `<small class="ct-n">${diasTxt(diffDays(isoLocal(new Date(u.visto.em)), hoje()))}</small>` : ""}` : '<span class="chip warn">não acessou o app</span>';
+  return u.acessou ? `<span class="chip ok">acessou o app</span><span class="chip ${p.app.notif ? 'info">notificações ativas' : 'warn">sem notificações'}</span>${u.visto ? `<small class="ct-n">${diasTxt(diffDays(isoLocal(new Date(u.visto.em)), hoje()))}</small>` : ""}` : '<span class="chip warn">não acessou o app</span>';
 }
 /* quem já entrou no app, entre os de plano ativo. "nao" = ainda não entrou ou o acesso nem foi enviado; sem leitura da nuvem, não conta */
 function appUso() {
@@ -4797,7 +4797,7 @@ const GUIA = [
     { id: "login", t: "O paciente não consegue entrar", p: ["Na ficha, toque nos três pontinhos e em <b>Editar cadastro</b>. Confira o WhatsApp e o nascimento: são o login dele.", "Em <b>Dieta e app</b>, veja se aparece <b>acesso liberado</b>.", "Está tudo certo? Toque em <b>Enviar link</b> e peça para ele tentar de novo."], d: "Plano congelado ou suspenso bloqueia o app na hora.", ir: ["paciente", "app", "#apC .chip"], pac: 1 },
   ]],
   ["Acompanhar entre as consultas", [
-    { id: "falta", t: "Ver quem precisa de atenção", p: ["Em <b>Pacientes</b>, toque em um dos filtros do topo.", "<b>Falta consultar no mês</b> mostra quem ainda não veio. <b>Ainda não usam o app</b> mostra quem não entrou. <b>Atenção no app</b> mostra quem parou de marcar.", "Toque no nome para abrir a ficha."], d: "O filtro só aparece quando tem alguém nele.", ir: ["pacientes", "", "#fil"] },
+    { id: "falta", t: "Ver quem precisa de atenção", p: ["Em <b>Pacientes</b>, toque em um dos filtros do topo.", "<b>Falta consultar no mês</b> mostra quem ainda não veio. <b>Ainda não usam o app</b> mostra quem não entrou. <b>Sem notificações</b> mostra quem usa o app, mas não ativou os lembretes. <b>Atenção no app</b> mostra quem parou de marcar.", "Toque no nome para abrir a ficha."], d: "O filtro só aparece quando tem alguém nele.", ir: ["pacientes", "", "#fil"] },
     { id: "quarta", t: "Falar com quem não respondeu no app", p: ["O app pergunta da dieta na quarta e avisa do plano e das consultas. Você não precisa mandar nada.", "Em <b>Mensagens</b>, <b>Sem resposta no app</b> mostra só quem não respondeu. A pergunta de quarta entra ali na quinta, e o plano, na véspera de vencer.", "Toque no ícone do WhatsApp ao lado do nome: a mensagem abre pronta, começando por \"Reparei que você não conseguiu responder pelo app\". Enviou? Toque em <b>Enviei, próximo</b>."], d: "Se a Central perguntar se a pessoa respondeu à anterior, responda: é assim que ela escolhe o próximo texto. Quem não quer receber nada entra em <b>Não recebem mensagens</b>, no fim da tela.", ir: ["mensagens", "sem", "#mqQ"] },
     { id: "diretas", t: "Cobrança, aniversário e congelados", p: ["Essas três vão direto pelo WhatsApp. Em <b>Mensagens</b>, abra <b>Cobrança</b>, <b>Aniversário</b> ou <b>Congelados</b>.", "Toque no ícone do WhatsApp, confira o texto e envie."], d: "O número ao lado do nome da aba mostra quantas faltam. Congelado recebe 1 convite por mês, e a Central para depois de 2 sem resposta.", ir: ["mensagens", "cobranca", ".tabs"] },
     { id: "textos", t: "Mudar os textos do WhatsApp", p: ["Em <b>Configurações</b>, abra <b>Textos do WhatsApp</b>.", "Escolha a mensagem e edite. São 3 versões de cada, e a Central reveza entre elas.", "Toque em <b>Salvar configurações</b>."], ir: ["config", "", "#cfTx"] },
