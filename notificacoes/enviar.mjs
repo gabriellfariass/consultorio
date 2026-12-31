@@ -2,7 +2,7 @@
 // Água: no intervalo de cada paciente (2, 3 ou 4 h), das 8h às 20h (Brasília). Consulta: 2 dias antes, na véspera (só quem não confirmou) e no dia, no primeiro disparo a partir das 8h. Quarta, 18h: como foi a semana.
 // Refeições: até 30 min depois do horário (atrasou mais que isso, não vai). Plano: uma vez alguns dias antes e uma no dia, a partir das 9h. O paciente escolhe quais quer em pac/<pid>/lemb = {r:"07:00,12:30"|false,c,s,p}; sem o nó, tudo menos refeições.
 // pac/<pid>/retorno = "AAAA-MM-DDTHH:MM;online;ok" (online ou presencial; ok = confirmada) (sem hora marcada, nada depois do T); a Central atualiza sozinha quando a consulta é marcada, remarcada ou cancelada.
-// O GitHub pula e atrasa agendamentos, então nada depende da hora exata: avisos/<pid> = {a:último aviso de água, r:dia e consulta do último aviso de consulta, s:última pergunta de quarta, f:última refeição avisada, p:último aviso do plano}
+// O GitHub pula e atrasa agendamentos, então nada depende da hora exata: avisos/<pid> = {a:último aviso de água, r:dia e consulta do último aviso de consulta, s:última pergunta de quarta, f:última refeição avisada, p:último aviso do plano, ft:último lembrete das fotos}
 // diz o que já saiu, e cada disparo manda só o que venceu.
 // Avisos do Gabriel (consulta, tarefa, plano, recado, pedido para remarcar): u/<uid>/av, montado pela Central. Os textos vêm trancados e só o aparelho dele abre; aqui só se veem
 // os horários. avisos/_<uid> = {c:{id: enviado em}, n: hora do último recado avisado, m:{pid: hora do último pedido para remarcar avisado}}. Das 6h às 22h.
@@ -48,6 +48,9 @@ for(const[pid,p]of Object.entries(pac))try{if(!p||p.ativo!==true||!p.push)contin
   if(lb.p&&hora>=9&&hora<=20){const[v,n]=((await api(`pac/${pid}/vence`))||'').split(';'),d=v?Math.round((Date.parse(v)-Date.parse(hoje))/864e5):-1,k=v+(d?'':' hoje');
     if(d>=0&&d<=+n&&av.p!==k&&await manda({titulo:d?`Seu plano vence em ${d} dia${d>1?'s':''}`:'Seu plano vence hoje',texto:'Para continuar o acompanhamento, fale comigo sobre a renovação.',tag:'plano'},12*3600))av.p=k}
   if(quarta&&lb.s&&av.s!==hoje&&!(await api(`pac/${pid}/quieto`))&&(await api(`pac/${pid}/semana`))?.q!==hoje&&await manda({titulo:'Como foi a dieta nesta semana?',texto:'Responda no app em um toque. Se algo não funcionou, nós ajustamos.',tag:'semana'},4*3600))av.s=hoje;
+  // fotos da consulta online: uma vez por dia, das 10h às 20h, enquanto faltar alguma. pede = "data;ângulos que faltam;a partir de;refazer"
+  if(lb.c&&hora>=10&&hora<=20&&av.ft!==hoje){const[d,angs='',de]=((await api(`pac/${pid}/pede`))||'').split(';'),dias=de?(Date.parse(hoje)-Date.parse(de))/864e5:-1;
+    if(dias>=0&&dias<=4){const ja=await chaves(`fotosenv/${pid}`),n=[...angs].filter(a=>!ja.includes(a)).length;if(n&&await manda({titulo:n===4?'Envie as suas fotos':n===1?'Falta 1 foto':`Faltam ${n} fotos`,texto:'Leva poucos minutos, e o app mostra a posição de cada uma.',tag:'fotos'},8*3600))av.ft=hoje}}
   if(!p.retorno||!lb.c)continue;
   const[q,mod,ok]=p.retorno.split(';'),[data,h]=q.split('T'),on={online:' online',presencial:' presencial'}[mod]||'',d=Math.round((Date.parse(data+'T12:00:00Z')-Date.parse(hoje+'T12:00:00Z'))/864e5),fim=Date.parse(`${data}T${h||'21:00'}:00-03:00`);
   const ini=d===0&&h?Math.max(6,Math.min(8,+h.slice(0,2)-2)):8;// consulta cedo: avisa até 2 h antes, nunca antes das 6h
