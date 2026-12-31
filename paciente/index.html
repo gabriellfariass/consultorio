@@ -727,35 +727,42 @@ function fotoCardR(){const q=DADOS&&fotoPede(),re=q?.falta.filter(a=>q.R[a])||[]
    ${q.falta.length?`<button class="btn l" style="margin-top:12px" onclick="fotoGuia()">Enviar fotos</button>`:''}</div>`;
   const c=$('#cFotos'),e=$('#cFotosE');c.innerHTML=h;c.hidden=!h;if(e){e.innerHTML=h;e.style.marginTop=h?'14px':''}}
 function fotoGuia(){abre(`<h2 class="h" style="font-size:21px;margin:5px 0 3px">como tirar as fotos</h2><div class="fposes" aria-hidden="true">${[...'fcde'].map(a=>`<span data-ang="${a}">${SILHUETA}<small>${ANG[a].replace('Lado ','L. ')}</small></span>`).join('')}</div><div class="fdica">${['Lugar claro, com parede lisa atrás.','Celular na altura da cintura, a 3 passos.','Roupa de banho, short ou top.','Corpo inteiro na foto.'].map((t,i)=>`<div><i>${i+1}</i><span>${t}</span></div>`).join('')}</div>
-  <button class="btn l" onclick="fotoCam('so')">Vou tirar sem ajuda</button><p class="muted" style="margin:5px 0 12px;text-align:center">Câmera da frente, com contagem de 10 segundos</p><button class="btn sec" onclick="fotoCam('ajuda')">Alguém vai tirar para mim</button><button class="btn sec" style="margin-top:8px" onclick="fotoCam('galeria')">Já tenho as fotos</button><p class="muted" style="margin:12px 0 0;text-align:center">Só o Gabriel recebe, e elas vão criptografadas.</p>`)}
+  <button class="btn l" onclick="fotoCam()">Tirar foto</button><button class="btn sec" style="margin-top:8px" onclick="fotoArq({},fotoCam)">Já tenho a foto</button><p class="muted" style="margin:12px 0 0;text-align:center">Só o Gabriel recebe, e elas vão criptografadas.</p>`)}
 function fotoFecha(){document.querySelector('.fcam')?._fecha()}
-function fotoCam(modo){fecha();fotoFecha();let q=fotoPede();if(!q?.falta.length)return;const tot=q.falta.length,t=document.createElement('div');let ang=q.falta[0],fluxo=null,foto=null,msg='',conta=0,tic=null,frente=modo==='so',som=null;
+/* abre a fototeca, os arquivos ou, com capture, a câmera do celular */
+function fotoArq(op,cb){$('#fArq')?.remove();const i=Object.assign(document.createElement('input'),{type:'file',accept:'image/*',hidden:true,id:'fArq',multiple:!op.capture});if(op.capture)i.setAttribute('capture',op.capture);document.body.append(i);i.onchange=()=>{const a=[...i.files];i.remove();if(a.length)cb(a)};i.click()}
+/* sem arqs: câmera com silhueta (da frente já vem com a contagem). Com arqs: fotos prontas, e a pessoa diz qual é cada uma */
+function fotoCam(arqs){let modo=arqs?'arq':'cam';fecha();fotoFecha();let q=fotoPede();if(!q?.falta.length)return;const tot=q.falta.length,t=document.createElement('div');let ang=q.falta[0],fluxo=null,foto=null,msg='',conta=0,tic=null,frente=true,rel=true,som=null;
   t.className='fcam';t.tabIndex=-1;t.setAttribute('role','dialog');t.setAttribute('aria-modal','true');t.setAttribute('aria-label','Tirar as fotos');
   t.innerHTML=`<header><div class="sp"><b></b><span></span></div><button id="fcX">Sair</button></header><main><video playsinline muted autoplay></video><img alt="A sua foto" hidden>${SILHUETA}<div class="fconta" aria-live="assertive"></div><p class="fmsg" role="status"></p></main><footer></footer>`;document.body.append(t);
   const el=s=>t.querySelector(s),v=el('video'),im=el('main>img'),parar=()=>{fluxo?.getTracks().forEach(x=>x.stop());fluxo=null},solta=()=>{if(foto)URL.revokeObjectURL(foto.u);foto=null;im.removeAttribute('src')};
   const bip=(f=880,d=.12)=>{try{som||=new AudioContext();som.resume();const o=som.createOscillator(),g=som.createGain();o.frequency.value=f;g.gain.value=.25;o.connect(g).connect(som.destination);o.start();o.stop(som.currentTime+d)}catch(e){}};
-  const ligar=async()=>{parar();if(modo==='galeria'){t.classList.add('semcam');return pinta()}
+  const ligar=async()=>{parar();
     try{const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:frente?'user':'environment'},width:{ideal:1920},height:{ideal:1080}}});if(!t.isConnected)return s.getTracks().forEach(x=>x.stop());fluxo=s;v.srcObject=s;await v.play().catch(()=>{});t.classList.remove('semcam');t.classList.toggle('self',frente)}
-    catch(e){modo='galeria';t.classList.add('semcam');msg='A câmera não abriu aqui. Libere a câmera nos ajustes do celular, ou escolha a foto da galeria.'}pinta()};
-  const volta=()=>{if(document.hidden){para()}else if(!foto&&modo!=='galeria'&&fluxo?.getVideoTracks()[0].readyState!=='live')ligar()};document.addEventListener('visibilitychange',volta);
+    catch(e){modo='nativa';t.classList.add('semcam');msg='A câmera com a silhueta não abriu. Toque no botão para usar a do celular.'}pinta()};
+  const volta=()=>{if(document.hidden){para()}else if(!foto&&modo==='cam'&&fluxo?.getVideoTracks()[0].readyState!=='live')ligar()};document.addEventListener('visibilitychange',volta);
   t._fecha=()=>{para();parar();solta();som?.close();document.removeEventListener('visibilitychange',volta);t.remove()};
   const para=()=>{clearInterval(tic);tic=null;conta=0;el('.fconta').textContent=''};
   /* reduz para até 1800 px, sem mexer na imagem */
   const mostra=async(src,w,h)=>{const k=Math.min(1,1800/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height);
     let b;for(const z of [.86,.7,.5]){b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',z));if(b&&b.size<1e6)break}if(!b||!t.isConnected)return;foto={b,u:URL.createObjectURL(b)};im.src=foto.u;msg='';pinta()};
+  const le=async a=>{const u=URL.createObjectURL(a),x=new Image();x.src=u;try{await x.decode();await mostra(x,x.naturalWidth,x.naturalHeight);return true}catch(e){return false}finally{URL.revokeObjectURL(u)}};
+  const prox=async()=>{while(arqs.length&&t.isConnected)if(await le(arqs.shift()))return;else toast('Não consegui abrir uma das fotos.');if(!t.isConnected)return;t._fecha();const f=fotoPede()?.falta||[];if(f.length)toast('Ainda falta: '+f.map(a=>ANG[a].toLowerCase()).join(', ')+'.')};
   const bate=()=>{if(v.videoWidth)mostra(v,v.videoWidth,v.videoHeight)};
   const tirar=()=>{if(tic){para();return pinta()}
-    if(modo==='galeria'){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=async()=>{const a=i.files[0];if(!a)return;const u=URL.createObjectURL(a),x=new Image();x.src=u;try{await x.decode();await mostra(x,x.naturalWidth,x.naturalHeight)}catch(e){msg='Não consegui abrir esta foto. Escolha outra.';pinta()}URL.revokeObjectURL(u)};return i.click()}
-    if(modo!=='so')return bate();
+    if(modo==='nativa')return fotoArq({capture:'environment'},a=>le(a[0]).then(ok=>{if(!ok){msg='Não consegui abrir esta foto. Tente de novo.';pinta()}}));
+    if(!rel)return bate();
     conta=10;const passo=()=>{if(!conta){para();bip(1320,.35);return bate()}el('.fconta').textContent=conta;bip(conta<4?1100:700);conta--};passo();tic=setInterval(passo,1000);pinta()};
-  const usar=async()=>{const b=foto.b,a=ang,bt=el('#fcO');bt.disabled=true;
+  const usar=async()=>{const b=foto.b,a=ang,bts=t.querySelectorAll('footer button'),trava=x=>bts.forEach(b=>b.disabled=x);trava(true);
     try{const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},S.key,await b.arrayBuffer());await sSet('e_'+a,{iv:b64(iv),ct:b64(ct),d:q.data});fotoMarca(q,a,{re:q.R[a]||'',ok:0})}
-    catch(e){msg='Não consegui guardar a foto. Tente de novo.';bt.disabled=false;return pinta()}
-    solta();fotoEnvia();q=fotoPede();fotoCardR();if(!q?.falta.length){t._fecha();toast('Prontas! As fotos estão indo para o Gabriel.');return}ang=q.falta[0];pinta();volta()};
-  const pinta=()=>{const n=tot-(q?.falta.length||0)+1;t.dataset.ang=ang;t.classList.toggle('vendo',!!foto);im.hidden=!foto;el('header b').textContent=foto?'Ficou boa?':ANG[ang];el('header span').textContent=foto?'Aparece da cabeça aos pés?':(tot>1?`Foto ${n} de ${tot}. `:'')+POSE[ang];el('.fmsg').textContent=msg;const f=el('footer');f.className=foto?'dois':'';
-    f.innerHTML=foto?'<button class="bt" id="fcR">Tirar outra</button><button class="bt l" id="fcO">Usar esta</button>':modo==='galeria'?'<span></span><button class="bt l" id="fcT">Escolher a foto</button><span></span>':`<span></span><button class="fdisp ${tic?'para':''}" id="fcT" aria-label="${tic?'Parar a contagem':'Tirar a foto'}"></button><button class="bt" id="fcV">Virar</button>`;
-    if(foto){el('#fcR').textContent=modo==='galeria'?'Escolher outra':'Tirar outra';el('#fcR').onclick=()=>{solta();pinta();volta()};el('#fcO').onclick=usar}else{el('#fcT').onclick=tirar;if(el('#fcV'))el('#fcV').onclick=()=>{frente=!frente;para();ligar()}}};
-  el('#fcX').onclick=t._fecha;t.onkeydown=e=>{if(e.key==='Escape')t._fecha()};pinta();t.focus();ligar()}
+    catch(e){msg='Não consegui guardar a foto. Tente de novo.';trava(false);return pinta()}
+    solta();fotoEnvia();q=fotoPede();fotoCardR();if(!q?.falta.length){t._fecha();toast('Prontas! As fotos estão indo para o Gabriel.');return}ang=q.falta[0];if(arqs)return prox();pinta();volta()};
+  const pinta=()=>{const qual=arqs&&foto&&q.falta.length>1;const n=tot-(q?.falta.length||0)+1;t.dataset.ang=ang;t.classList.toggle('vendo',!!foto);im.hidden=!foto;el('header b').textContent=qual?'Qual é esta foto?':foto?(arqs?ANG[ang]:'Ficou boa?'):ANG[ang];el('header span').textContent=qual?'Toque na posição.':foto?'Aparece da cabeça aos pés?':(tot>1?`Foto ${n} de ${tot}. `:'')+POSE[ang];el('.fmsg').textContent=msg;const f=el('footer');f.className=foto?'dois':'';
+    if(qual)f.innerHTML=q.falta.map(a=>`<button class="bt" data-q="${a}">${ANG[a]}</button>`).join('')+'<button class="bt" id="fcP">Pular esta</button>';else f.innerHTML=foto?'<button class="bt" id="fcR">Tirar outra</button><button class="bt l" id="fcO">Usar esta</button>':arqs?'':modo==='nativa'?'<span></span><button class="bt l" id="fcT">Abrir a câmera</button><span></span>':`<button class="bt ${rel?'l':''}" id="fcS" aria-pressed="${rel}" aria-label="Contagem de 10 segundos">10 s</button><button class="fdisp ${tic?'para':''}" id="fcT" aria-label="${tic?'Parar a contagem':'Tirar a foto'}"></button><button class="bt" id="fcV">Virar</button>`;
+    const pula=()=>{solta();prox()};if(qual){t.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{ang=b.dataset.q;usar()});el('#fcP').onclick=pula}
+    else if(foto){if(arqs)el('#fcR').textContent='Pular esta';el('#fcR').onclick=arqs?pula:()=>{solta();pinta();volta()};el('#fcO').onclick=usar}
+    else if(!arqs){el('#fcT').onclick=tirar;if(el('#fcV')){el('#fcV').onclick=()=>{frente=rel=!frente;para();ligar()};el('#fcS').onclick=()=>{rel=!rel;para();pinta()}}}};
+  el('#fcX').onclick=t._fecha;t.onkeydown=e=>{if(e.key==='Escape')t._fecha()};pinta();t.focus();if(arqs){t.classList.add('semcam');prox()}else ligar()}
 
 const MED=[['peso','Peso','kg',-1],['gord','% Gordura','%',-1],['magra','Massa magra','kg',1],['cint','Cintura','cm',-1]];let GI=0;
 function evolR(){const E=DADOS.evol,F=DADOS.fotos?.length;$('#evolBox').innerHTML=`<div id="evCorpo"></div>${F?'<h2 class="h" style="font-size:22px;margin:22px 0 10px">Suas fotos</h2><div id="evFotos"></div>':''}<div id="cFotosE"></div>`;fotoCardR();fotoLimpa().catch(()=>{});if(F)fotosR();
